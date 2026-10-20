@@ -1,0 +1,26 @@
+[
+    {
+        "amount": 1111.0,
+        "category": "FF",
+        "description": "q",
+        "date": "2026-10-20"
+    },
+    {
+        "amount": 5.0,
+        "category": "FQ",
+        "description": "qq",
+        "date": "2026-10-20"
+    },
+    {
+        "amount": 122.0,
+        "category": "2",
+        "description": "2",
+        "date": "2026-10-20"
+    },
+    {
+        "amount": 12.5,
+        "category": "2",
+        "description": "2",
+        "date": "2026-10-20"
+    }
+]
