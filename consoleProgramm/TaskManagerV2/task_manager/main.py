@@ -1,9 +1,10 @@
-from task_manager.task import Task 
-import task_manager.my_database as db
-import task_manager.task_service as ts
+from .task import Task
+from . import my_database as db
+from .sqlite_repository import SQLiteTaskRepository as sqllite_tr
+from .task_service import TaskService as ts
 import math
 
-def show_menu():
+def show_menu() -> None:
     print('''
     ===== МЕНЕДЖЕР ЗАДАЧ =====
 
@@ -20,35 +21,35 @@ def show_menu():
     0. Выход
     ''')
 
-def get_user_choice():
+def get_user_choice() -> str:
     show_menu()
     res = input("Выберите пункт меню: ")
     return res
 
-def add_task(conn):
+def add_task(service: ts) -> None:
     title = input("Введите название задачи: ")
     description = input("Введите описание задачи: ")
     task = Task(title, description)
     try:
-        ts.add_task(conn, task)
+        service.add_task(task)
     except ValueError as ve:
         print(f"Задача не добавлена. Причина: {ve}")
 
-def show_task(task: Task):
+def show_task(task: Task) -> None:
     print(f"{task.id} {task.title} {task.description} {'Выполнена' if task.completed else 'Не выполнена'}")
 
-def show_tasks(tasks):
+def show_tasks(tasks: list[Task]) -> None:
     if tasks:
         for task in tasks:
             show_task(task)
     else:
         print("Нет задач")
 
-def get_task_id():
+def get_task_id() -> int:
     while True:
-        task_id = input("Введите id выбранной задачи: ")
+        task_id_str = input("Введите id выбранной задачи: ")
         try:
-            task_id = int(task_id)
+            task_id = int(task_id_str)
             if task_id > 0:
                 return task_id
             else:
@@ -56,74 +57,74 @@ def get_task_id():
         except ValueError:
             print("Нужно ввести положительное число") 
 
-def show_all_tasks(conn):
-    tasks = ts.get_all_tasks(conn)
+def show_all_tasks(service: ts) -> None:
+    tasks = service.get_all_tasks()
     show_tasks(tasks)
 
-def search_task(conn):
+def search_task(service: ts) -> None:
     title = input("Введите название задачи: ").strip()
     if not title:
         print("Поисковый запрос не может быть пустым")
         return
     
-    res = ts.search_tasks_by_title(conn, title)
+    res = service.search_tasks_by_title(title)
     show_tasks(res)
 
-def show_tasks_by_status(conn):
+def show_tasks_by_status(service: ts) -> None:
     status = input("Выполненные задачи введите 1. Невыполненные 0 ")
     if status == "1" or status == "0":
         res_status = False if status == "0" else True
     else:
         print("Неверный ввод")
         return 
-    res = ts.get_tasks_by_status(conn, res_status)
+    res = service.get_tasks_by_status(res_status)
     show_tasks(res)
 
-def edit_task(conn):
-    show_all_tasks(conn)
+def edit_task(service: ts) -> None:
+    show_all_tasks(service)
     task_id = get_task_id()
     title = input("Введите новое название: ")
     description = input("Введите новое описание: ")
     try:
-        ts.edit_task(conn, task_id, title, description)
+        service.edit_task(task_id, title, description)
         print("Задача успешно изменена")
     except ValueError as ve:
         print(f"Задача не изменена. Причина: {ve}")
 
-def delete_task(conn):
-    show_all_tasks(conn)
+def delete_task(service: ts) -> None:
+    show_all_tasks(service)
     task_id = get_task_id()
     try:
-        ts.delete_task(conn, task_id)
+        service.delete_task(task_id)
         print("Задача успешно удалена")
     except ValueError as ve:
         print(f"Задача не удалена. Причина: {ve}")
     
-def task_complete(conn):
-    show_all_tasks(conn)
+def task_complete(service: ts) -> None:
+    show_all_tasks(service)
     task_id = get_task_id()
     try:
-        ts.complete_task(conn, task_id)
+        service.complete_task(task_id)
         print("Задача успешно изменена на выполненную")
     except ValueError as ve:
         print(f"Задача не изменена. Причина: {ve}")
 
-def task_uncomplete(conn):
-    show_all_tasks(conn)
+def task_uncomplete(service: ts) -> None:
+    show_all_tasks(service)
     task_id = get_task_id()
     try:
-        ts.uncomplete_task(conn, task_id)
+        service.uncomplete_task(task_id)
         print("Задача успешно изменена на невыполненную")
     except ValueError as ve:
         print(f"Задача не изменена. Причина: {ve}")
 
-def show_task_sorted(conn):
-    res = ts.get_tasks_sorted_by_title(conn)
+def show_task_sorted(service: ts) -> None:
+    res = service.get_tasks_sorted_by_title()
     show_tasks(res)    
 
-def show_task_page(conn):
+def show_task_page(service: ts) -> None:
     limit = 5
-    count_task = ts.get_tasks_count(conn)
+    count_task = service.get_tasks_count()
     if count_task == 0:
         print("Нет задач")
         return
@@ -133,7 +134,7 @@ def show_task_page(conn):
     while running:
         print(f"Страница {page} из {max_page}")
         offset = (page - 1) * limit
-        res = ts.get_tasks_page(conn, limit, offset)
+        res = service.get_tasks_page(limit, offset)
         show_tasks(res)
         while True:
             new_action = input(f'''Выберите действие:
@@ -158,8 +159,8 @@ def show_task_page(conn):
                             raise ValueError("Это последняя страница")
                     case "s":
                         try:
-                            new_page = input("Введите номер страницы: ")
-                            new_page = int(new_page)
+                            new_page_str = input("Введите номер страницы: ")
+                            new_page = int(new_page_str)
                             if new_page > 0 and new_page <= max_page:
                                 page = new_page
                                 break
@@ -176,39 +177,40 @@ def show_task_page(conn):
             except ValueError as ve:
                 print(f"Не удалось перейти на страницу. Причина: {ve}")
         
-def main_loop(conn):
+def main_loop(service: ts) -> None:
     while True:
         choice = get_user_choice()
         match choice:
             case "1":
                 print("Вы выбрали пункт 1. Добавить задачу")
-                add_task(conn)
+                add_task(service)
             case "2":
                 print("Вы выбрали пункт 2. Показать все задачи")
-                show_all_tasks(conn)
+                show_all_tasks(service)
             case "3":
                 print("Вы выбрали пункт 3. Найти задачу")
-                search_task(conn)
+                search_task(service)
             case "4":
                 print("Вы выбрали пункт 4. Фильтровать задачи по статусу")
-                show_tasks_by_status(conn)
+                show_tasks_by_status(service)
             case "5":
                 print("Вы выбрали пункт 5. Редактировать задачу")
-                edit_task(conn)
+                edit_task(service)
             case "6":
                 print("Вы выбрали пункт 6. Удалить задачу")
-                delete_task(conn)
+                delete_task(service)
             case "7":
                 print("Вы выбрали пункт 7. Отметить задачу выполненной")
-                task_complete(conn)
+                task_complete(service)
             case "8":
                 print("Вы выбрали пункт 8. Вернуть задачу в незавершённые")
+                task_uncomplete(service)
             case "9":
                 print("Вы выбрали пункт 9. Показать задачи по алфавиту")
-                show_task_sorted(conn)
+                show_task_sorted(service)
             case "10":
                 print("Вы выбрали пункт 10. Показать страницу с задачами")
-                show_task_page(conn)
+                show_task_page(service)
             case "0":
                 print("Выход")
                 break
@@ -217,13 +219,17 @@ def main_loop(conn):
         
 
 
-def main():
+def main() -> None:
+    # SQLLite service
     db.initialize_database()
-    connect = db.create_connection()
+    conn = db.create_connection()
+    repository = sqllite_tr(conn)
+    service = ts(repository)
+
     try:
-        main_loop(connect)
+        main_loop(service)
     finally:
-        connect.close()
+        conn.close()
 
 if __name__ == "__main__":
     main()

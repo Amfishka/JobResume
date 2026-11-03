@@ -34,7 +34,14 @@ def add_task(conn, task):
     ''', (task.title, task.description, task.completed))
     task.id = cursor.lastrowid
     conn.commit()
-    
+
+def row_to_task(row):
+    return Task(
+        row[1],
+        row[2],
+        bool(row[3]),
+        id = row[0]
+    )
 
 def get_all_tasks(conn):
     cursor = conn.cursor()
@@ -43,7 +50,7 @@ def get_all_tasks(conn):
     ''')
     all_tasks = []
     for task in cursor.fetchall():
-        all_tasks.append(Task(task[1], task[2], bool(task[3]), id=task[0]))
+        all_tasks.append(row_to_task(task))
     return all_tasks
 
 def get_task_by_id(conn, id):
@@ -52,9 +59,9 @@ def get_task_by_id(conn, id):
         SELECT * FROM tasks
         WHERE id = ?
     ''', (id,))
-    result = cursor.fetchone()
-    if result is not None:
-        return Task(result[1], result[2], bool(result[3]), id=result[0])
+    task = cursor.fetchone()
+    if task is not None:
+        return Task(row_to_task(task))
     else:
         return None 
 
@@ -67,7 +74,7 @@ def search_tasks_by_title(conn, title):
     search = cursor.fetchall()
     results = []
     for task in search:
-        results.append(Task(task[1], task[2], bool(task[3]), id=task[0]))
+        results.append(row_to_task(task))
     return results
 
 def delete_task(conn, id):
@@ -104,7 +111,7 @@ def get_tasks_by_status(conn, completed):
     search = cursor.fetchall()
     results = []
     for task in search:
-        results.append(Task(task[1], task[2], bool(task[3]), id=task[0]))
+        results.append(row_to_task(task))
     return results
 
 def get_tasks_count(conn):
@@ -123,7 +130,7 @@ def get_tasks_sorted_by_title(conn):
     search = cursor.fetchall()
     results = []
     for task in search:
-        results.append(Task(task[1], task[2], bool(task[3]), id=task[0]))
+        results.append(row_to_task(task))
     return results
 
 def get_tasks_page(conn, limit, offset):
@@ -136,5 +143,5 @@ def get_tasks_page(conn, limit, offset):
     search = cursor.fetchall()
     results = []
     for task in search:
-        results.append(Task(task[1], task[2], bool(task[3]), id=task[0]))
+        results.append(row_to_task(task))
     return results

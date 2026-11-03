@@ -1,7 +1,12 @@
 import pytest
-import task_manager.my_database as db
-import task_manager.task_service as ts
-from test_my_database import task1, task2, task3, task_empty, task_with_space
+from task_manager import my_database as db
+from task_manager.task_service import TaskService as ts
+from .test_my_database import task1, task2, task3, task_empty, task_with_space
+from task_manager.sqlite_repository import SQLiteTaskRepository
+
+sqllite_repository = SQLiteTaskRepository(db.initialize_database())
+
+main_repository = sqllite_repository
 
 def test_complete_task(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
