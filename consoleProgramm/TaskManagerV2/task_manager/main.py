@@ -1,5 +1,4 @@
 from .task import Task
-from . import my_database as db
 from .sqlite_repository import SQLiteTaskRepository as sqllite_tr
 from .task_service import TaskService as ts
 import math
@@ -221,15 +220,14 @@ def main_loop(service: ts) -> None:
 
 def main() -> None:
     # SQLLite service
-    db.initialize_database()
-    conn = db.create_connection()
-    repository = sqllite_tr(conn)
-    service = ts(repository)
+    repository = sqllite_tr()
 
     try:
+        repository.initialize_database()
+        service = ts(repository)
         main_loop(service)
     finally:
-        conn.close()
+        repository.close_connection()
 
 if __name__ == "__main__":
     main()

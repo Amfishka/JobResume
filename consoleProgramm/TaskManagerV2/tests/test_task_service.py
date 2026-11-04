@@ -1,486 +1,318 @@
 import pytest
-from task_manager import my_database as db
-from task_manager.task_service import TaskService as ts
-from .test_my_database import task1, task2, task3, task_empty, task_with_space
-from task_manager.sqlite_repository import SQLiteTaskRepository
+from task_manager.task_service import TaskService
+from task_manager.task import Task
+import constants_for_fake as cnst
+from constants_for_fake import FakeRepository
 
-sqllite_repository = SQLiteTaskRepository(db.initialize_database())
+def fake_connect(list_tasks = None) -> tuple[FakeRepository, TaskService]:
+    repository = FakeRepository(list_tasks)
+    ts = TaskService(repository)
+    return (repository, ts)
 
-main_repository = sqllite_repository
+def test_complete_task():
+    task1 = Task(cnst.name_task, cnst.description_task)
+    repository, ts = fake_connect([task1])
+    ts.complete_task(task1.id)
+    assert repository.get_task_by_id(task1.id).completed is True         
 
-def test_complete_task(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-    conn = db.create_connection()
-    db.create_table(conn)
-    try:
-        db.add_task(conn, task1)
-        task = db.get_task_by_id(conn, task1.id)
-        ts.complete_task(conn, task.id)
-        updated_task = db.get_task_by_id(conn, task1.id)
-        assert updated_task.completed is True         
+def test_complete_task_not_found():
+    task1 = Task(cnst.name_task, cnst.description_task)
+    repository, ts = fake_connect([task1]) 
+    with pytest.raises(ValueError):
+        ts.complete_task(999)
+    assert ts.get_tasks_count() == 1
+    assert repository.get_task_by_id(task1.id).completed is False    
+
+def test_uncomplete_task():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    repository = FakeRepository([task1])
+    ts = TaskService(repository) 
+    ts.uncomplete_task(task1.id)
+    assert repository.get_task_by_id(task1.id).completed is False         
         
-    finally:
-        conn.close()
-
-def test_complete_task_not_found(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
+def test_uncomplete_task_not_found():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    repository, ts = fake_connect([task1])
+    with pytest.raises(ValueError):
+        ts.uncomplete_task(999)
+    assert ts.get_tasks_count() == 1
+    assert repository.get_task_by_id(task1.id).completed is True         
     
-    try:
-        db.add_task(conn, task1)
-        with pytest.raises(ValueError):
-            ts.complete_task(conn, 999)
-        assert db.get_tasks_count(conn) == 1
-        assert bool(db.get_task_by_id(conn, task1.id).completed) is False         
-        
-    finally:
-        conn.close()
-
-def test_uncomplete_task(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-    conn = db.create_connection()
-    db.create_table(conn)
-    try:
-        db.add_task(conn, task2)
-        task = db.get_task_by_id(conn, task2.id)
-        ts.uncomplete_task(conn, task.id)
-        updated_task = db.get_task_by_id(conn, task2.id)
-        assert updated_task.completed is False         
-        
-    finally:
-        conn.close()
-
-def test_uncomplete_task_not_found(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
-    
-    try:
-        db.add_task(conn, task2)
-        with pytest.raises(ValueError):
-            ts.uncomplete_task(conn, 999)
-        assert db.get_tasks_count(conn) == 1
-        assert bool(db.get_task_by_id(conn, task2.id).completed) is True         
-        
-    finally:
-        conn.close()
-
-def test_complete_task_already_completed(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
+def test_complete_task_already_completed(monkeypatch):
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    repository, ts = fake_connect([task1])
     calls = 0
-    def fake_update_task_status(conn, task_id, completed):
+    def fake_update_task_status(self, task_id, completed):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(db, "update_task_status", fake_update_task_status)                     
-    conn = db.create_connection()
-    db.create_table(conn)
-    
-    try:
-        db.add_task(conn, task2)
-        task = db.get_task_by_id(conn, task2.id)
-        with pytest.raises(ValueError):
-            ts.complete_task(conn, task.id)
-        updated_task = db.get_task_by_id(conn, task2.id)
-        assert updated_task.completed is True 
-        assert calls == 0       
+    monkeypatch.setattr(FakeRepository, "update_task_status", fake_update_task_status)                      
+    with pytest.raises(ValueError):
+        ts.complete_task(task1.id)
+    assert repository.get_task_by_id(task1.id).completed is True 
+    assert calls == 0       
         
-    finally:
-        conn.close()
-
-
-def test_uncomplete_task_already_uncompleted(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
+def test_uncomplete_task_already_uncompleted(monkeypatch):
+    task1 = Task(cnst.name_task, cnst.description_task)
+    repository, ts = fake_connect([task1]) 
     calls = 0
-    def fake_update_task_status(conn, task_id, completed):
+    def fake_update_task_status(self, task_id, completed):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(db, "update_task_status", fake_update_task_status)         
-    conn = db.create_connection()
-    db.create_table(conn)
-    
-    try:
-        db.add_task(conn, task1)
-        task = db.get_task_by_id(conn, task1.id)
-        with pytest.raises(ValueError):
-            ts.uncomplete_task(conn, task.id)
-        updated_task = db.get_task_by_id(conn, task1.id)
-        assert updated_task.completed is False
-        assert calls == 0    
-        
-    finally:
-        conn.close()
+    monkeypatch.setattr(FakeRepository, "update_task_status", fake_update_task_status)    
+    with pytest.raises(ValueError):
+        ts.uncomplete_task(task1.id)
+    assert repository.get_task_by_id(task1.id).completed is False
+    assert calls == 0    
 
-def test_delete_task(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
-    
-    try:
-        db.add_task(conn, task1)
-        db.add_task(conn, task2)
-        ts.delete_task(conn, task1.id)
-        result = db.get_all_tasks(conn)
-        assert len(result) == 1
-        assert result[0].title == task2.title
-        assert db.get_task_by_id(conn, task1.id) is None
-    finally:
-        conn.close()
+def test_delete_task():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    task2 = Task(cnst.name_task2, cnst.description_task2)
+    repository, ts = fake_connect([task1, task2])
+    ts.delete_task(task1.id)
+    result = ts.get_all_tasks()
+    assert len(result) == 1
+    assert result[0].title == task2.title
+    assert repository.get_task_by_id(task1.id) is None
 
-def test_delete_task_not_found(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
+def test_delete_task_not_found(monkeypatch):
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    repository, ts = fake_connect([task1])
     calls = 0
-    def fake_delete_task(conn, task_id):
+    def fake_delete_task(self, task_id):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(db, "delete_task", fake_delete_task)                  
-    conn = db.create_connection()
-    db.create_table(conn)
+    monkeypatch.setattr(FakeRepository, "delete_task", fake_delete_task)                  
+    with pytest.raises(ValueError):
+        ts.delete_task(999)
+    assert calls == 0
+    result = ts.get_all_tasks()
+    assert len(result) == 1
+    assert result[0].title == task1.title
     
-    try:
-        db.add_task(conn, task1)
-        with pytest.raises(ValueError):
-           ts.delete_task(conn, 999)
-        assert calls == 0
-        result = db.get_all_tasks(conn)
-        assert len(result) == 1
-        assert result[0].title == task1.title
-    finally:
-        conn.close()
+def test_edit_task():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    repository, ts = fake_connect([task1])
+    ts.edit_task(task1.id, cnst.name_task2, cnst.description_task2)
+    result = repository.get_task_by_id(task1.id)
+    assert result is not None
+    assert result.title == cnst.name_task2        
+    assert result.description == cnst.description_task2
 
-def test_edit_task(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
-    
-    try:
-        db.add_task(conn, task1)
-        ts.edit_task(conn, task1.id, task2.title, task2.description)
-        result = db.get_task_by_id(conn, task1.id)
-        assert result.title == task2.title        
-        assert result.description == task2.description
-    finally:
-        conn.close()
-
-def test_edit_task_not_found(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")  
+def test_edit_task_not_found(monkeypatch):
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    repository, ts = fake_connect([task1])
     calls = 0
-    def fake_update_task(conn, id, new_title, new_description):
+    def fake_update_task(self, task_id, new_title, new_description):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(db, "update_task", fake_update_task)            
-    conn = db.create_connection()
-    db.create_table(conn)
-    
-    try:
-        db.add_task(conn, task1)
-        with pytest.raises(ValueError):
-            ts.edit_task(conn, 999, "title", "description")
-        assert calls == 0
-        result = db.get_all_tasks(conn)
-        assert len(result) == 1
-        assert result[0].title == task1.title
-        assert result[0].description == task1.description
-    finally:
-        conn.close()
+    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)            
+    with pytest.raises(ValueError):
+        ts.edit_task(999, cnst.name_fake, cnst.description_empty)
+    assert calls == 0
+    result = ts.get_all_tasks()
+    assert len(result) == 1
+    assert result[0].title == task1.title
+    assert result[0].description == task1.description
  
-def test_edit_task_empty_title(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
+def test_edit_task_empty_title(monkeypatch):
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    repository, ts = fake_connect([task1])
     calls = 0
-    def fake_update_task(conn, id, new_title, new_description):
+    def fake_update_task(self, task_id, new_title, new_description):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(db, "update_task", fake_update_task)                
-    conn = db.create_connection()
-    db.create_table(conn)
-    
-    try:
-        db.add_task(conn, task1)
-        with pytest.raises(ValueError):
-            ts.edit_task(conn, task1.id, " ", "description")
-        assert calls == 0
-        result = db.get_task_by_id(conn, task1.id)
-        assert result.title == task1.title
-        assert result.description == task1.description
-    finally:
-        conn.close()
+    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)                
+    with pytest.raises(ValueError):
+        ts.edit_task(task1.id, cnst.name_empty, cnst.description_task3)
+    assert calls == 0
+    result = repository.get_task_by_id(task1.id)
+    assert result is not None
+    assert result.title == task1.title
+    assert result.description == task1.description
 
-def test_edit_task_strips_title(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
+def test_edit_task_strips_title():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    repository, ts = fake_connect([task1])
+    ts.edit_task(task1.id, f"  {task1.title}  ", task1.description)
+    result = repository.get_task_by_id(task1.id)
+    assert result is not None
+    assert result.title == task1.title
+    assert result.description == task1.description
     
-    try:
-        db.add_task(conn, task1)
-        ts.edit_task(conn, task1.id, f"  {task1.title}  ", task1.description)
-        result = db.get_task_by_id(conn, task1.id)
-        assert result.title == task1.title
-        assert result.description == task1.description
-    finally:
-        conn.close()
-
-def test_add_task_empty_title(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
+def test_add_task_strips_title():
+    task_with_space = Task(cnst.name_with_space, cnst.description_task)
+    repository, ts = fake_connect([task_with_space])
+    ts.add_task(task_with_space)
+    task = repository.get_task_by_id(task_with_space.id) 
+    assert task is not None
+    assert task.title == task_with_space.title
     
-    try:
-        ts.add_task(conn, task_empty)
-        assert db.get_tasks_count(conn) == 0
-    finally:
-        conn.close()
-
-def test_add_task_strips_title(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
-    
-    try:
-        ts.add_task(conn, task_with_space)
-        task = db.get_task_by_id(conn, task_with_space.id) 
-        assert task is not None
-        assert task.title == task_with_space.title
-    finally:
-        conn.close()
-
-def test_add_task_empty_title(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
+def test_add_task_empty_title(monkeypatch):
+    task_empty_title = Task(cnst.name_empty, cnst.description_task)
+    repository, ts = fake_connect([task_empty_title])
     calls = 0
-    def fake_db_add_task(conn, task):
+    def fake_db_add_task(self, task):
         nonlocal calls
         calls += 1 
-    conn = db.create_connection()
-    db.create_table(conn)
-    monkeypatch.setattr(db, "add_task", fake_db_add_task)
-    try:
-        with pytest.raises(ValueError):
-            ts.add_task(conn, task_empty)
-        assert calls == 0
-        
-    finally:
-        conn.close()
+    monkeypatch.setattr(FakeRepository, "add_task", fake_db_add_task)
+    with pytest.raises(ValueError):
+        ts.add_task(task_empty_title)
+    assert calls == 0
 
-def test_edit_task_no_changes(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
+def test_edit_task_no_changes(monkeypatch):
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    repository, ts = fake_connect([task1])
     calls = 0
-    def fake_update_task(conn, id, new_title, new_description):
+    def fake_update_task(self, task_id, new_title, new_description):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(db, "update_task", fake_update_task)   
+    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)   
+    ts.edit_task(task1.id, task1.title, task1.description)
+    assert calls == 0
     
-    try:
-        ts.add_task(conn, task1)
-        ts.edit_task(conn, task1.id, task1.title, task1.description)
-        assert calls == 0
-    finally:
-        conn.close()
 
-def test_edit_task_with_changes(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
+def test_edit_task_with_changes(monkeypatch):
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    repository, ts = fake_connect([task1])
     calls = 0
-    def fake_update_task(conn, id, new_title, new_description):
+    def fake_update_task(self, task_id, new_title, new_description):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(db, "update_task", fake_update_task)   
+    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)   
+    ts.edit_task(task1.id, cnst.name_task2, task1.description)
+    assert calls == 1
     
-    try:
-        ts.add_task(conn, task1)
-        ts.edit_task(conn, task1.id, task2.title, task1.description)
-        assert calls == 1
-    finally:
-        conn.close()
 
-def test_edit_task_description_changed(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
+def test_edit_task_description_changed(monkeypatch):
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    repository, ts = fake_connect([task1])
     calls = 0
-    def fake_update_task(conn, id, new_title, new_description):
+    def fake_update_task(self, task_id, new_title, new_description):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(db, "update_task", fake_update_task)   
+    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)   
+    ts.edit_task(task1.id, task1.title, cnst.description_task2)
+    assert calls == 1
     
-    try:
-        ts.add_task(conn, task1)
-        ts.edit_task(conn, task1.id, task1.title, task2.description)
-        assert calls == 1
-    finally:
-        conn.close()
-
-def test_get_tasks_count(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
+def test_get_tasks_count():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    task2 = Task(cnst.name_task, cnst.description_task, True)
+    repository, ts = fake_connect()
+    assert ts.get_tasks_count() == 0
+    ts.add_task(task1)
+    ts.add_task(task2)
+    assert ts.get_tasks_count() == 2
     
-    try:
-        assert ts.get_tasks_count(conn) == 0
-        ts.add_task(conn, task1)
-        ts.add_task(conn, task2)
-        assert ts.get_tasks_count(conn) == 2
-    finally:
-        conn.close()
+def test_get_all_tasks():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    task2 = Task(cnst.name_task, cnst.description_task, True)
+    repository, ts = fake_connect()
+    assert len(ts.get_all_tasks()) == 0
+    ts.add_task(task1)
+    ts.add_task(task2)
+    results = ts.get_all_tasks()
+    assert len(results) == 2
+    assert results[0].title == task1.title
+    assert results[1].title == task2.title
 
-def test_get_all_tasks(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
+def test_search_tasks_by_title():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    task2 = Task(cnst.name_task2, cnst.description_task2, True)
+    repository, ts = fake_connect([task1, task2])
+    result = ts.search_tasks_by_title(task1.title)
+    assert len(result) == 1
+    assert result[0].title == task1.title
+    result2 = ts.search_tasks_by_title(task2.title)
+    assert len(result2) == 1
+    assert result2[0].title == task2.title
+  
+def test_search_tasks_by_title_partial():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    task2 = Task(cnst.name_task2, cnst.description_task2, True)
+    repository, ts = fake_connect([task1, task2])
+    search_title = task1.title[5:]
+    result = ts.search_tasks_by_title(search_title)
+    assert len(result) == 1
+    assert result[0].title == task1.title
+
+def test_search_tasks_by_title_partial_with_special_symbol(tmp_path):
+    task1 = Task(cnst.name_special, cnst.description_task, False)  
+    task2 = Task(cnst.name_task2, cnst.description_task2, True) 
+    repository, ts = fake_connect([task1, task2])
+    result = ts.search_tasks_by_title("%")
+    assert len(result) == 1
+    assert result[0].title == task1.title
+    result = ts.search_tasks_by_title("_")
+    assert len(result) == 1
+    assert result[0].title == task1.title
+    result = ts.search_tasks_by_title("\\")
+    assert len(result) == 1
+    assert result[0].title == task1.title
+
+def test_search_tasks_by_title_partial_with_random_case(tmp_path):
+    task1 = Task(cnst.name_task, cnst.description_task, False)  
+    task2 = Task(cnst.name_task2, cnst.description_task2, True) 
+    repository, ts = fake_connect([task1, task2])
+    result = ts.search_tasks_by_title("fASTapi")
+    assert len(result) == 1
+    assert result[0].title == task2.title
+    result = ts.search_tasks_by_title("изучить")
+    assert len(result) == 2
+    assert result[0].title == task1.title
     
-    try:
-        assert len(ts.get_all_tasks(conn)) == 0
-        ts.add_task(conn, task1)
-        ts.add_task(conn, task2)
-        results = ts.get_all_tasks(conn)
-        assert len(results) == 2
-        assert results[0].title == task1.title
-        assert results[1].title == task2.title
-
-    finally:
-        conn.close()
-
-def test_search_tasks_by_title(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
+def test_search_tasks_by_title_not_found():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    task2 = Task(cnst.name_task2, cnst.description_task2, True)
+    repository, ts = fake_connect([task1, task2])
+    result = ts.search_tasks_by_title(cnst.name_fake)
+    assert len(result) == 0
     
-    try:
-        ts.add_task(conn, task1)
-        result = ts.search_tasks_by_title(conn, task1.title)
-        assert len(result) == 1
-        assert result[0].title == task1.title
-    finally:
-        conn.close()
+def test_get_tasks_by_status_completed():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    task2 = Task(cnst.name_task2, cnst.description_task2, False)
+    repository, ts = fake_connect([task1, task2])
+    result = ts.get_tasks_by_status(True)
+    assert len(result) == 1
+    assert result[0].title == task1.title
+    assert result[0].completed is True
 
-
-def test_search_tasks_by_title_partial(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
+def test_get_tasks_by_status_uncompleted():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    task2 = Task(cnst.name_task2, cnst.description_task2, False)
+    repository, ts = fake_connect([task1, task2])
+    result = ts.get_tasks_by_status(False)
+    assert len(result) == 1
+    assert result[0].title == task2.title
+    assert result[0].completed is False
     
-    try:
-        ts.add_task(conn, task1)
-        search_title = task1.title[0:5]
-        result = ts.search_tasks_by_title(conn, search_title)
-        assert len(result) == 1
-        assert result[0].title == task1.title
-    finally:
-        conn.close()
-
-def test_search_tasks_by_title_not_found(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
+def test_get_tasks_by_status_not_found():
+    task1 = Task(cnst.name_task, cnst.description_task, False)
+    task2 = Task(cnst.name_task2, cnst.description_task2, False)
+    repository, ts = fake_connect([task1, task2])
+    result = ts.get_tasks_by_status(True)
+    assert len(result) == 0
     
-    try:
-        ts.add_task(conn, task1)
-        result = ts.search_tasks_by_title(conn, "WrongTitle")
-        assert len(result) == 0
-    finally:
-        conn.close()
+def test_get_tasks_sorted_by_title():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    task2 = Task(cnst.name_task2, cnst.description_task2, False)
+    task3 = Task(cnst.name_task3, cnst.description_task3)
+    repository, ts = fake_connect([task1, task2, task3])
+    results = ts.get_tasks_sorted_by_title()
+    assert len(results) == 3
+    assert results[0].title == task3.title
+    assert results[1].title == task2.title
+    assert results[2].title == task1.title    
 
-def test_get_tasks_by_status_completed(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
+def test_get_tasks_page():
+    task1 = Task(cnst.name_task, cnst.description_task, True)
+    task2 = Task(cnst.name_task2, cnst.description_task2, False)
+    task3 = Task(cnst.name_task3, cnst.description_task3)
+    repository, ts = fake_connect([task1, task2, task3])
+    first_page = ts.get_tasks_page(2, 0)
+    assert len(first_page) == 2
+    assert first_page[0].title == task1.title
+    assert first_page[1].title == task2.title
+    second_page = ts.get_tasks_page(2, 2)
+    assert len(second_page) == 1
+    assert second_page[0].title == task3.title
     
-    try:
-        ts.add_task(conn, task1)
-        ts.add_task(conn, task2)
-
-        result = ts.get_tasks_by_status(conn, True)
-        assert len(result) == 1
-        assert result[0].title == task2.title
-        assert result[0].completed is True
-        
-    finally:
-        conn.close()
-
-def test_get_tasks_by_status_uncompleted(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
-    
-    try:
-        ts.add_task(conn, task1)
-        ts.add_task(conn, task2)
-
-        result = ts.get_tasks_by_status(conn, False)
-        assert len(result) == 1
-        assert result[0].title == task1.title
-        assert result[0].completed is False
-        
-    finally:
-        conn.close()
-
-def test_get_tasks_by_status_not_found(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                  
-    conn = db.create_connection()
-    db.create_table(conn)
-    
-    try:
-        ts.add_task(conn, task1)
-
-        result = ts.get_tasks_by_status(conn, True)
-        assert len(result) == 0
-        
-    finally:
-        conn.close()
-
-def test_get_tasks_sorted_by_title(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                      
-    conn = db.create_connection()
-    db.create_table(conn)
-
-    try:
-        ts.add_task(conn, task1)
-        ts.add_task(conn, task2)
-        ts.add_task(conn, task3)
-        results = ts.get_tasks_sorted_by_title(conn)
-        assert len(results) == 3
-        assert results[0].title == task3.title
-        assert results[1].title == task2.title
-        assert results[2].title == task1.title
-    finally:
-        conn.close() 
-
-def test_get_tasks_page(tmp_path, monkeypatch):
-    monkeypatch.setattr(db, "DB_NAME", tmp_path / "test_tasks.db")
-                      
-    conn = db.create_connection()
-    db.create_table(conn)
-
-    try:
-        ts.add_task(conn, task1)
-        ts.add_task(conn, task2)
-        ts.add_task(conn, task3)
-        first_page = ts.get_tasks_page(conn, 2, 0)
-        assert len(first_page) == 2
-        assert first_page[0].title == task1.title
-        assert first_page[1].title == task2.title
-        second_page = ts.get_tasks_page(conn, 2, 2)
-        assert len(second_page) == 1
-        assert second_page[0].title == task3.title
-    finally:
-        conn.close() 

@@ -1,3 +1,10 @@
+[03.11.26] - {v 1.2}
+Улучшено TaskManagerV2
+    удалена my_database (и её тесты test_my_database). Её функционал теперь реализует sqlite_repository как в принципе и должно быть без лишних прослоек
+    добавлен constants_for_fake - данные для тестов. Здесь же добавлен FakeRepository для прроверок
+    Исправлены тесты для test_main, test_task_service для работы с новой архетиктурой
+    Создан test_sql_repository для тестирования sql_repository
+
 [03.11.26] - {v 1.1}
 Улучшено TaskManagerV2
     Применил принципы SOLID к модулям и классам (без тестов)
