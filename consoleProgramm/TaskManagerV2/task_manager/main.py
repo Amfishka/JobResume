@@ -1,7 +1,8 @@
 from .task import Task
-from .sqlite_repository import SQLiteTaskRepository as sqllite_tr
+from .postgres_repository import PostgresTaskRepository as potgres_tr
 from .task_service import TaskService as ts
 import math
+import os
 
 def show_menu() -> None:
     print('''
@@ -219,9 +220,8 @@ def main_loop(service: ts) -> None:
 
 
 def main() -> None:
-    # SQLLite service
-    repository = sqllite_tr()
-
+    # PostgresRepository
+    repository = potgres_tr(password=os.getenv("DB_PASSWORD", ""))
     try:
         repository.initialize_database()
         service = ts(repository)
