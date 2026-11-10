@@ -1,9 +1,31 @@
+[10.11.26] - {v 1.4}
+Добавлен проект TaskManagerAPI
+    Примерный план
+    1+	HTTP, REST, устройство API
+    2+	Установка FastAPI, первый endpoint
+    3+	GET — получение задач
+    4+	POST — создание задач
+    5+	GET — получение одной задачи
+    6+	PUT/PATCH — изменение задач
+    7+	DELETE — удаление задач
+    8+	Pydantic и валидация
+    9+	Подключение TaskService и репозиториев
+    10	PostgreSQL и Alembic
+    11	Обработка ошибок и HTTP-коды
+    12	pytest и тестирование API
+    13	Docker
+    14	README, GitHub и деплой
+    15  Добавить комментарии к коду
+
+    + отмечены выполненные этапы
+
 [10.11.26] - {v 1.3}
 Улучшено TaskManagerV2
     Добавлен PostgresTaskRepository
     Добавлен тест для PostgresTaskRepository
     Добавлен README для приложения
     Добавлен requirements.txt для установки зависимостей
+    Проект закончен
 
 [05.11.26] - {v 1.2}
 Улучшено TaskManagerV2
