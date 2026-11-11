@@ -4,3 +4,4 @@ mypy==2.4.1
 uvicorn==0.54.0
 pydantic==2.14.3
 fastapi==0.162.2
+python-dotenv

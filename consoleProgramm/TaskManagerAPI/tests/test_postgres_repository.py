@@ -1,12 +1,15 @@
 from task_manager.postgres_repository import PostgresTaskRepository as ptr
 from task_manager.task import Task
 import tests.constants_for_fake as cnst
+import os
 
 def create_test_conn() -> ptr:
     repository = ptr(
-            dbname="task_manager_test",
-            user="task_user",
-            password="qwe"
+            host=os.getenv("DB_HOST", "localhost"),
+            port=int(os.getenv("DB_PORT", "5432")),
+            dbname=os.getenv("DB_NAME", "task_manager"),
+            user=os.getenv("DB_USER", "task_user"),
+            password=os.getenv("DB_PASSWORD", "")
     )
     repository.create_table()
     cleare_test_table(repository)
