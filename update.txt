@@ -1,3 +1,12 @@
+[11.11.26] - {v 1.5}
+Доведён до конца проект TaskManagerAPI
+    Добавлен dockerfile, compose.yaml, .dockerignore для создания докер образа
+    Добавлены свои исключения в task_exception для разделения и понимания ошибок и правильной обработки
+    Добавлен api который может делать все операции с бд с помощью FastAPI
+    Добавлены тесты для модуля api
+    Добавлены зависимости для api в dependencies
+    Убрал setting.json из git
+    
 [10.11.26] - {v 1.4}
 Добавлен проект TaskManagerAPI
     Примерный план
@@ -10,10 +19,10 @@
     7+	DELETE — удаление задач
     8+	Pydantic и валидация
     9+	Подключение TaskService и репозиториев
-    10	PostgreSQL и Alembic
-    11	Обработка ошибок и HTTP-коды
-    12	pytest и тестирование API
-    13	Docker
+    10+	PostgreSQL и Alembic
+    11+	Обработка ошибок и HTTP-коды
+    12+	pytest и тестирование API
+    13+	Docker
     14	README, GitHub и деплой
     15  Добавить комментарии к коду
 
