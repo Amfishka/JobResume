@@ -1,9 +1,16 @@
 from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException, Depends, Query
 from typing import Annotated
-from .dependencies import get_task_service
+from .dependencies import get_task_service, initialize_database
 from .task_service import TaskService
 from .task import Task
+from contextlib import asynccontextmanager
+from my_exception.task_exception import (
+    TaskNotFoundError,
+    TaskEmptyTitleError,
+    TaskAlreadyCompletedError,
+    TaskAlreadyUnCompletedError,
+)
 
 TaskServiceDep = Annotated[TaskService, Depends(get_task_service)]
 
@@ -23,10 +30,16 @@ class TaskUpdate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str = Field(max_length=2000)
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    initialize_database()
+    yield
+
 app = FastAPI(
     title="Task Manager API",
     description="REST API for task management",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
 
 @app.get("/health")
@@ -44,9 +57,7 @@ def create_task(task_data: TaskCreate, service: TaskServiceDep):
         description=task_data.description,
         completed=task_data.completed
     )
-
     service.add_task(task)
-
     return task
 
 @app.get("/tasks/status/", response_model=list[TaskResponse])
@@ -87,7 +98,7 @@ def get_task(task_id: int, service: TaskServiceDep):
 def delete_task(task_id: int, service: TaskServiceDep) -> None:
     try:
         service.delete_task(task_id)
-    except ValueError:
+    except TaskNotFoundError:
         raise HTTPException(
             status_code=404,
             detail="Task not found"
@@ -96,34 +107,44 @@ def delete_task(task_id: int, service: TaskServiceDep) -> None:
 @app.put("/tasks/{task_id}", response_model=TaskResponse)
 def update_task(task_id: int, task_data: TaskUpdate, service: TaskServiceDep):
     try:
-        service.edit_task(task_id, task_data.title, task_data.description)
-    except ValueError:
+        service.update_task(task_id, task_data.title, task_data.description)
+    except TaskNotFoundError:
         raise HTTPException(
-            status_code=404 if service.get_task_by_id(task_id) is None else 400,
-            detail="Task not found or invalid task data"
+            status_code=404,
+            detail="Task not found"
         )
+    except TaskEmptyTitleError:
+            raise HTTPException(
+                status_code=400,
+                detail="invalid task data"
+            )
     return service.get_task_by_id(task_id)
 
 @app.patch("/tasks/{task_id}/completed", status_code=204)
 def update_task_completed(task_id: int, service: TaskServiceDep):
     try:
         service.complete_task(task_id)
-    except ValueError:
+    except TaskNotFoundError:
         raise HTTPException(
-            status_code=404 if service.get_task_by_id(task_id) is None else 400,
-            detail="Task not found or task already completed"
+            status_code=404,
+            detail="Task not found"
         )
-
-@app.patch("/tasks/{task_id}/uncomplete", status_code=204)
+    except TaskAlreadyCompletedError:
+        raise HTTPException(
+            status_code=400,
+            detail="task already completed"
+        )
+@app.patch("/tasks/{task_id}/uncompleted", status_code=204)
 def update_task_uncompleted(task_id: int, service: TaskServiceDep):
     try:
         service.uncomplete_task(task_id)
-    except ValueError:
+    except TaskNotFoundError:
         raise HTTPException(
-            status_code=404 if service.get_task_by_id(task_id) is None else 400,
-            detail="Task not found or task already uncompleted"
+            status_code=404,
+            detail="Task not found"
         )
-
-
-
-
+    except TaskAlreadyUnCompletedError:
+        raise HTTPException(
+            status_code=400,
+            detail="task already uncompleted"
+        )

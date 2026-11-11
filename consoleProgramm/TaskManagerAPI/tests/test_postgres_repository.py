@@ -1,8 +1,6 @@
-import pytest
-
 from task_manager.postgres_repository import PostgresTaskRepository as ptr
 from task_manager.task import Task
-import constants_for_fake as cnst
+import tests.constants_for_fake as cnst
 
 def create_test_conn() -> ptr:
     repository = ptr(

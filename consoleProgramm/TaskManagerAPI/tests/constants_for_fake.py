@@ -28,9 +28,9 @@ class FakeRepository(TaskRepository):
         self.fake_bd = {}
         if tasks is not None:
             for i, task in enumerate(tasks, start=1):
-                task.id = i 
+                task.id = i
                 self.fake_bd[i] = task
-    
+
     def get_task_by_id(self, task_id: int) -> Optional[Task]:
         return self.fake_bd.get(task_id, None)
 
@@ -47,7 +47,7 @@ class FakeRepository(TaskRepository):
         if task_id in self.fake_bd:
             task = self.fake_bd[task_id]
             task.title = new_title
-            task.description = new_description    
+            task.description = new_description
 
     def update_task_status(self, task_id: int, completed: bool) -> None:
         if task_id in self.fake_bd:
@@ -56,11 +56,11 @@ class FakeRepository(TaskRepository):
 
     def get_all_tasks(self) -> list[Task]:
         return list(self.fake_bd.values())
-        
+
 
     def search_tasks_by_title(self, title: str) -> list[Task]:
         return [task for task in self.fake_bd.values() if title.lower() in task.title.lower()]
-                
+
 
     def get_tasks_by_status(self, completed: bool) -> list[Task]:
         return [task for task in self.fake_bd.values() if task.completed == completed]
@@ -69,7 +69,7 @@ class FakeRepository(TaskRepository):
         return sorted(self.fake_bd.values(), key=lambda task: task.title)
 
     def get_tasks_page(self, limit: int, offset: int) -> list[Task]:
-        return list(islice(self.fake_bd.values(), offset, offset + limit)) 
+        return list(islice(self.fake_bd.values(), offset, offset + limit))
 
     def get_tasks_count(self) -> int:
         return len(self.fake_bd)

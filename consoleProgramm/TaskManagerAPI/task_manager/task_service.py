@@ -1,5 +1,11 @@
 from .task_repository import TaskRepository
 from .task import Task
+from my_exception.task_exception import (
+    TaskNotFoundError,
+    TaskEmptyTitleError,
+    TaskAlreadyCompletedError,
+    TaskAlreadyUnCompletedError,
+)
 
 class TaskService:
     def __init__(self, repository: TaskRepository) -> None:
@@ -15,9 +21,9 @@ class TaskService:
                 task.mark_completed()
                 self.repository.update_task_status(task_id, task.completed)
             else:
-                raise ValueError("Задача уже имеет статус выполненной")
+                raise TaskAlreadyCompletedError("Задача уже имеет статус выполненной")
         else:
-            raise ValueError("Задача не найдена")
+            raise TaskNotFoundError("Задача не найдена")
 
     def uncomplete_task(self, task_id: int) -> None:
         task = self.repository.get_task_by_id(task_id)
@@ -26,18 +32,18 @@ class TaskService:
                 task.mark_uncompleted()
                 self.repository.update_task_status(task_id, task.completed)
             else:
-                raise ValueError("Задача уже имеет статус невыполненной")
+                raise TaskAlreadyUnCompletedError("Задача уже имеет статус невыполненной")
         else:
-            raise ValueError("Задача не найдена")
+            raise TaskNotFoundError("Задача не найдена")
 
     def delete_task(self, task_id: int) -> None:
         task = self.repository.get_task_by_id(task_id)
         if task is not None:
             self.repository.delete_task(task_id)
         else:
-            raise ValueError("Задача не найдена")
+            raise TaskNotFoundError("Задача не найдена")
 
-    def edit_task(self, task_id: int, new_title: str, new_description: str) -> None:
+    def update_task(self, task_id: int, new_title: str, new_description: str) -> None:
         task = self.repository.get_task_by_id(task_id)
         if task is not None:
             new_title = new_title.strip()
@@ -45,16 +51,16 @@ class TaskService:
                 if task.title != new_title or task.description != new_description:
                     self.repository.update_task(task_id, new_title, new_description)
             else:
-                raise ValueError("Название задачи не может быть пустым")
+                raise TaskEmptyTitleError("Название задачи не может быть пустым")
         else:
-            raise ValueError("Задача не найдена")
+            raise TaskNotFoundError("Задача не найдена")
 
     def add_task(self, task: Task) -> None:
         task.title = task.title.strip()
         if task.title != "":
             self.repository.add_task(task)
         else:
-            raise ValueError("Название задачи не может быть пустым")
+            raise TaskEmptyTitleError("Название задачи не может быть пустым")
 
     def get_tasks_count(self) -> int:
         return self.repository.get_tasks_count()

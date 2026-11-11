@@ -1,8 +1,14 @@
 import pytest
 from task_manager.task_service import TaskService
 from task_manager.task import Task
-import constants_for_fake as cnst
-from constants_for_fake import FakeRepository
+import tests.constants_for_fake as cnst
+from tests.constants_for_fake import FakeRepository
+from my_exception.task_exception import (
+    TaskNotFoundError,
+    TaskEmptyTitleError,
+    TaskAlreadyCompletedError,
+    TaskAlreadyUnCompletedError,
+)
 
 def fake_connect(list_tasks = None) -> tuple[FakeRepository, TaskService]:
     repository = FakeRepository(list_tasks)
@@ -13,31 +19,31 @@ def test_complete_task():
     task1 = Task(cnst.name_task, cnst.description_task)
     repository, ts = fake_connect([task1])
     ts.complete_task(task1.id)
-    assert repository.get_task_by_id(task1.id).completed is True         
+    assert repository.get_task_by_id(task1.id).completed is True
 
 def test_complete_task_not_found():
     task1 = Task(cnst.name_task, cnst.description_task)
-    repository, ts = fake_connect([task1]) 
-    with pytest.raises(ValueError):
+    repository, ts = fake_connect([task1])
+    with pytest.raises(TaskNotFoundError):
         ts.complete_task(999)
     assert ts.get_tasks_count() == 1
-    assert repository.get_task_by_id(task1.id).completed is False    
+    assert repository.get_task_by_id(task1.id).completed is False
 
 def test_uncomplete_task():
     task1 = Task(cnst.name_task, cnst.description_task, True)
     repository = FakeRepository([task1])
-    ts = TaskService(repository) 
+    ts = TaskService(repository)
     ts.uncomplete_task(task1.id)
-    assert repository.get_task_by_id(task1.id).completed is False         
-        
+    assert repository.get_task_by_id(task1.id).completed is False
+
 def test_uncomplete_task_not_found():
     task1 = Task(cnst.name_task, cnst.description_task, True)
     repository, ts = fake_connect([task1])
-    with pytest.raises(ValueError):
+    with pytest.raises(TaskNotFoundError):
         ts.uncomplete_task(999)
     assert ts.get_tasks_count() == 1
-    assert repository.get_task_by_id(task1.id).completed is True         
-    
+    assert repository.get_task_by_id(task1.id).completed is True
+
 def test_complete_task_already_completed(monkeypatch):
     task1 = Task(cnst.name_task, cnst.description_task, True)
     repository, ts = fake_connect([task1])
@@ -45,24 +51,24 @@ def test_complete_task_already_completed(monkeypatch):
     def fake_update_task_status(self, task_id, completed):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(FakeRepository, "update_task_status", fake_update_task_status)                      
-    with pytest.raises(ValueError):
+    monkeypatch.setattr(FakeRepository, "update_task_status", fake_update_task_status)
+    with pytest.raises(TaskAlreadyCompletedError):
         ts.complete_task(task1.id)
-    assert repository.get_task_by_id(task1.id).completed is True 
-    assert calls == 0       
-        
+    assert repository.get_task_by_id(task1.id).completed is True
+    assert calls == 0
+
 def test_uncomplete_task_already_uncompleted(monkeypatch):
     task1 = Task(cnst.name_task, cnst.description_task)
-    repository, ts = fake_connect([task1]) 
+    repository, ts = fake_connect([task1])
     calls = 0
     def fake_update_task_status(self, task_id, completed):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(FakeRepository, "update_task_status", fake_update_task_status)    
-    with pytest.raises(ValueError):
+    monkeypatch.setattr(FakeRepository, "update_task_status", fake_update_task_status)
+    with pytest.raises(TaskAlreadyUnCompletedError):
         ts.uncomplete_task(task1.id)
     assert repository.get_task_by_id(task1.id).completed is False
-    assert calls == 0    
+    assert calls == 0
 
 def test_delete_task():
     task1 = Task(cnst.name_task, cnst.description_task, True)
@@ -81,119 +87,119 @@ def test_delete_task_not_found(monkeypatch):
     def fake_delete_task(self, task_id):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(FakeRepository, "delete_task", fake_delete_task)                  
-    with pytest.raises(ValueError):
+    monkeypatch.setattr(FakeRepository, "delete_task", fake_delete_task)
+    with pytest.raises(TaskNotFoundError):
         ts.delete_task(999)
     assert calls == 0
     result = ts.get_all_tasks()
     assert len(result) == 1
     assert result[0].title == task1.title
-    
-def test_edit_task():
+
+def test_update_task():
     task1 = Task(cnst.name_task, cnst.description_task, True)
     repository, ts = fake_connect([task1])
-    ts.edit_task(task1.id, cnst.name_task2, cnst.description_task2)
+    ts.update_task(task1.id, cnst.name_task2, cnst.description_task2)
     result = repository.get_task_by_id(task1.id)
     assert result is not None
-    assert result.title == cnst.name_task2        
+    assert result.title == cnst.name_task2
     assert result.description == cnst.description_task2
 
-def test_edit_task_not_found(monkeypatch):
+def test_update_task_not_found(monkeypatch):
     task1 = Task(cnst.name_task, cnst.description_task, True)
     repository, ts = fake_connect([task1])
     calls = 0
     def fake_update_task(self, task_id, new_title, new_description):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)            
-    with pytest.raises(ValueError):
-        ts.edit_task(999, cnst.name_fake, cnst.description_empty)
+    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)
+    with pytest.raises(TaskNotFoundError):
+        ts.update_task(999, cnst.name_fake, cnst.description_empty)
     assert calls == 0
     result = ts.get_all_tasks()
     assert len(result) == 1
     assert result[0].title == task1.title
     assert result[0].description == task1.description
- 
-def test_edit_task_empty_title(monkeypatch):
+
+def test_update_task_empty_title(monkeypatch):
     task1 = Task(cnst.name_task, cnst.description_task, True)
     repository, ts = fake_connect([task1])
     calls = 0
     def fake_update_task(self, task_id, new_title, new_description):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)                
-    with pytest.raises(ValueError):
-        ts.edit_task(task1.id, cnst.name_empty, cnst.description_task3)
+    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)
+    with pytest.raises(TaskEmptyTitleError):
+        ts.update_task(task1.id, cnst.name_empty, cnst.description_task3)
     assert calls == 0
     result = repository.get_task_by_id(task1.id)
     assert result is not None
     assert result.title == task1.title
     assert result.description == task1.description
 
-def test_edit_task_strips_title():
+def test_update_task_strips_title():
     task1 = Task(cnst.name_task, cnst.description_task, True)
     repository, ts = fake_connect([task1])
-    ts.edit_task(task1.id, f"  {task1.title}  ", task1.description)
+    ts.update_task(task1.id, f"  {task1.title}  ", task1.description)
     result = repository.get_task_by_id(task1.id)
     assert result is not None
     assert result.title == task1.title
     assert result.description == task1.description
-    
+
 def test_add_task_strips_title():
     task_with_space = Task(cnst.name_with_space, cnst.description_task)
     repository, ts = fake_connect([task_with_space])
     ts.add_task(task_with_space)
-    task = repository.get_task_by_id(task_with_space.id) 
+    task = repository.get_task_by_id(task_with_space.id)
     assert task is not None
     assert task.title == task_with_space.title
-    
+
 def test_add_task_empty_title(monkeypatch):
     task_empty_title = Task(cnst.name_empty, cnst.description_task)
     repository, ts = fake_connect([task_empty_title])
     calls = 0
     def fake_db_add_task(self, task):
         nonlocal calls
-        calls += 1 
+        calls += 1
     monkeypatch.setattr(FakeRepository, "add_task", fake_db_add_task)
-    with pytest.raises(ValueError):
+    with pytest.raises(TaskEmptyTitleError):
         ts.add_task(task_empty_title)
     assert calls == 0
 
-def test_edit_task_no_changes(monkeypatch):
+def test_update_task_no_changes(monkeypatch):
     task1 = Task(cnst.name_task, cnst.description_task, True)
     repository, ts = fake_connect([task1])
     calls = 0
     def fake_update_task(self, task_id, new_title, new_description):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)   
-    ts.edit_task(task1.id, task1.title, task1.description)
+    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)
+    ts.update_task(task1.id, task1.title, task1.description)
     assert calls == 0
-    
 
-def test_edit_task_with_changes(monkeypatch):
+
+def test_update_task_with_changes(monkeypatch):
     task1 = Task(cnst.name_task, cnst.description_task, True)
     repository, ts = fake_connect([task1])
     calls = 0
     def fake_update_task(self, task_id, new_title, new_description):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)   
-    ts.edit_task(task1.id, cnst.name_task2, task1.description)
+    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)
+    ts.update_task(task1.id, cnst.name_task2, task1.description)
     assert calls == 1
-    
 
-def test_edit_task_description_changed(monkeypatch):
+
+def test_update_task_description_changed(monkeypatch):
     task1 = Task(cnst.name_task, cnst.description_task, True)
     repository, ts = fake_connect([task1])
     calls = 0
     def fake_update_task(self, task_id, new_title, new_description):
         nonlocal calls
         calls += 1
-    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)   
-    ts.edit_task(task1.id, task1.title, cnst.description_task2)
+    monkeypatch.setattr(FakeRepository, "update_task", fake_update_task)
+    ts.update_task(task1.id, task1.title, cnst.description_task2)
     assert calls == 1
-    
+
 def test_get_tasks_count():
     task1 = Task(cnst.name_task, cnst.description_task, True)
     task2 = Task(cnst.name_task, cnst.description_task, True)
@@ -202,7 +208,7 @@ def test_get_tasks_count():
     ts.add_task(task1)
     ts.add_task(task2)
     assert ts.get_tasks_count() == 2
-    
+
 def test_get_all_tasks():
     task1 = Task(cnst.name_task, cnst.description_task, True)
     task2 = Task(cnst.name_task, cnst.description_task, True)
@@ -225,7 +231,7 @@ def test_search_tasks_by_title():
     result2 = ts.search_tasks_by_title(task2.title)
     assert len(result2) == 1
     assert result2[0].title == task2.title
-  
+
 def test_search_tasks_by_title_partial():
     task1 = Task(cnst.name_task, cnst.description_task, True)
     task2 = Task(cnst.name_task2, cnst.description_task2, True)
@@ -236,8 +242,8 @@ def test_search_tasks_by_title_partial():
     assert result[0].title == task1.title
 
 def test_search_tasks_by_title_partial_with_special_symbol(tmp_path):
-    task1 = Task(cnst.name_special, cnst.description_task, False)  
-    task2 = Task(cnst.name_task2, cnst.description_task2, True) 
+    task1 = Task(cnst.name_special, cnst.description_task, False)
+    task2 = Task(cnst.name_task2, cnst.description_task2, True)
     repository, ts = fake_connect([task1, task2])
     result = ts.search_tasks_by_title("%")
     assert len(result) == 1
@@ -250,8 +256,8 @@ def test_search_tasks_by_title_partial_with_special_symbol(tmp_path):
     assert result[0].title == task1.title
 
 def test_search_tasks_by_title_partial_with_random_case(tmp_path):
-    task1 = Task(cnst.name_task, cnst.description_task, False)  
-    task2 = Task(cnst.name_task2, cnst.description_task2, True) 
+    task1 = Task(cnst.name_task, cnst.description_task, False)
+    task2 = Task(cnst.name_task2, cnst.description_task2, True)
     repository, ts = fake_connect([task1, task2])
     result = ts.search_tasks_by_title("fASTapi")
     assert len(result) == 1
@@ -259,14 +265,14 @@ def test_search_tasks_by_title_partial_with_random_case(tmp_path):
     result = ts.search_tasks_by_title("изучить")
     assert len(result) == 2
     assert result[0].title == task1.title
-    
+
 def test_search_tasks_by_title_not_found():
     task1 = Task(cnst.name_task, cnst.description_task, True)
     task2 = Task(cnst.name_task2, cnst.description_task2, True)
     repository, ts = fake_connect([task1, task2])
     result = ts.search_tasks_by_title(cnst.name_fake)
     assert len(result) == 0
-    
+
 def test_get_tasks_by_status_completed():
     task1 = Task(cnst.name_task, cnst.description_task, True)
     task2 = Task(cnst.name_task2, cnst.description_task2, False)
@@ -284,14 +290,14 @@ def test_get_tasks_by_status_uncompleted():
     assert len(result) == 1
     assert result[0].title == task2.title
     assert result[0].completed is False
-    
+
 def test_get_tasks_by_status_not_found():
     task1 = Task(cnst.name_task, cnst.description_task, False)
     task2 = Task(cnst.name_task2, cnst.description_task2, False)
     repository, ts = fake_connect([task1, task2])
     result = ts.get_tasks_by_status(True)
     assert len(result) == 0
-    
+
 def test_get_tasks_sorted_by_title():
     task1 = Task(cnst.name_task, cnst.description_task, True)
     task2 = Task(cnst.name_task2, cnst.description_task2, False)
@@ -301,7 +307,7 @@ def test_get_tasks_sorted_by_title():
     assert len(results) == 3
     assert results[0].title == task3.title
     assert results[1].title == task2.title
-    assert results[2].title == task1.title    
+    assert results[2].title == task1.title
 
 def test_get_tasks_page():
     task1 = Task(cnst.name_task, cnst.description_task, True)
@@ -315,4 +321,3 @@ def test_get_tasks_page():
     second_page = ts.get_tasks_page(2, 2)
     assert len(second_page) == 1
     assert second_page[0].title == task3.title
-    

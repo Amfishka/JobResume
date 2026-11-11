@@ -55,7 +55,7 @@ def get_task_id() -> int:
             else:
                 raise ValueError()
         except ValueError:
-            print("Нужно ввести положительное число") 
+            print("Нужно ввести положительное число")
 
 def show_all_tasks(service: ts) -> None:
     tasks = service.get_all_tasks()
@@ -66,7 +66,7 @@ def search_task(service: ts) -> None:
     if not title:
         print("Поисковый запрос не может быть пустым")
         return
-    
+
     res = service.search_tasks_by_title(title)
     show_tasks(res)
 
@@ -76,7 +76,7 @@ def show_tasks_by_status(service: ts) -> None:
         res_status = False if status == "0" else True
     else:
         print("Неверный ввод")
-        return 
+        return
     res = service.get_tasks_by_status(res_status)
     show_tasks(res)
 
@@ -86,7 +86,7 @@ def edit_task(service: ts) -> None:
     title = input("Введите новое название: ")
     description = input("Введите новое описание: ")
     try:
-        service.edit_task(task_id, title, description)
+        service.update_task(task_id, title, description)
         print("Задача успешно изменена")
     except ValueError as ve:
         print(f"Задача не изменена. Причина: {ve}")
@@ -99,7 +99,7 @@ def delete_task(service: ts) -> None:
         print("Задача успешно удалена")
     except ValueError as ve:
         print(f"Задача не удалена. Причина: {ve}")
-    
+
 def task_complete(service: ts) -> None:
     show_all_tasks(service)
     task_id = get_task_id()
@@ -120,7 +120,7 @@ def task_uncomplete(service: ts) -> None:
 
 def show_task_sorted(service: ts) -> None:
     res = service.get_tasks_sorted_by_title()
-    show_tasks(res)    
+    show_tasks(res)
 
 def show_task_page(service: ts) -> None:
     limit = 5
@@ -167,16 +167,16 @@ def show_task_page(service: ts) -> None:
                             else:
                                 raise ValueError(f"Нужен положительный номер страницы и не превышающий {max_page}")
                         except ValueError as ve:
-                            print(f"Не удалось перейти на страницу. Причина: {ve}")                
+                            print(f"Не удалось перейти на страницу. Причина: {ve}")
                     case "0":
                         running = False
                         break
                     case _:
                         print("Неверный ввод. Попробуйте снова")
-                        
+
             except ValueError as ve:
                 print(f"Не удалось перейти на страницу. Причина: {ve}")
-        
+
 def main_loop(service: ts) -> None:
     while True:
         choice = get_user_choice()
@@ -216,7 +216,7 @@ def main_loop(service: ts) -> None:
                 break
             case _:
                 print("Неверный пункт")
-        
+
 
 
 def main() -> None:

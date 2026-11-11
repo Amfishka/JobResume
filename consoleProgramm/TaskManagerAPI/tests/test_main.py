@@ -1,8 +1,7 @@
-import pytest
 import task_manager.main as mn
 from task_manager.task_service import TaskService
-import constants_for_fake as cnst
-from constants_for_fake import FakeRepository
+import tests.constants_for_fake as cnst
+from tests.constants_for_fake import FakeRepository
 from task_manager.task import Task
 
 def test_show_page_task_empty(monkeypatch, capsys):
@@ -17,7 +16,7 @@ def test_show_page_task_empty(monkeypatch, capsys):
     captured = capsys.readouterr()
     assert "Нет задач" in captured.out
     assert calls == 0
-    
+
 def test_show_page_task_first_view(monkeypatch, capsys):
     task1 = Task(cnst.name_task, cnst.description_task, False)
     task2 = Task(cnst.name_task2, cnst.description_task3, True)
@@ -32,12 +31,12 @@ def test_show_page_task_first_view(monkeypatch, capsys):
     captured = capsys.readouterr()
     assert "Страница 1 из 1" in captured.out
     assert task1.title in captured.out
-    assert task1.description in captured.out   
+    assert task1.description in captured.out
     assert task2.title in captured.out
     assert task2.description in captured.out
     assert task3.title in captured.out
     assert task3.description in captured.out
-    
+
 def test_show_page_task_next_page(monkeypatch, capsys):
     task1 = Task(cnst.name_task, cnst.description_task, False)
     task2 = Task(cnst.name_task2, cnst.description_task3, True)
@@ -65,7 +64,7 @@ def test_show_page_task_next_page(monkeypatch, capsys):
     page2 = captured_between[1]
     assert "Страница 1 из 2" in page1
     assert task1.title in page1
-    assert task1.description in page1  
+    assert task1.description in page1
     assert task2.title in page1
     assert task2.description in page1
     assert task3.title in page1
@@ -144,7 +143,7 @@ def test_show_page_task_select_page(monkeypatch, capsys):
     assert "Страница 2 из 2" in page2
     assert task6.title in page2
     assert task6.description in page2
-   
+
 def test_show_page_task_select_invalid_page(monkeypatch, capsys):
     task1 = Task(cnst.name_task, cnst.description_task, False)
     task2 = Task(cnst.name_task2, cnst.description_task3, True)
