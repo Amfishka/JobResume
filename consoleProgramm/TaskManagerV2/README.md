@@ -46,7 +46,7 @@
 ### 1. Клонирование проекта
 
 ```bash
-git clone <ссылка-на-репозиторий>
+git clone https://github.com/Amfishka/JobResume.git
 cd <папка-проекта>
 ```
 

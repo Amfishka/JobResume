@@ -19,6 +19,73 @@ REST API для управления задачами, разработанны�
 - Редактирование задач.
 - Удаление задач.
 - Изменение статуса выполнения задачи.
+- Валидация входных данных с помощью Pydantic.
+- Обработка ошибок с соответствующими HTTP-статусами.
+
+## Примеры запросов
+
+### Создание задачи
+
+POST /tasks
+
+```json
+{
+    "title": "Изучить FastAPI",
+    "description": "Разобраться с REST API",
+    "completed": false
+}
+```
+Ответ — 201 Created:
+```json
+{
+    "id": 1,
+    "title": "Изучить FastAPI",
+    "description": "Разобраться с REST API",
+    "completed": false
+}
+```
+
+### Обновление задачи
+
+PUT /tasks/1
+
+```json
+{
+    "title": "Изучить FastAPI глубже",
+    "description": "Разобраться с REST API и зависимостями"
+}
+```
+Ответ — 200 OK:
+```json
+{
+    "id": 1,
+    "title": "Изучить FastAPI глубже",
+    "description": "Разобраться с REST API и зависимостями",
+    "completed": false
+}
+```
+
+### Удаление задачи
+
+DELETE /tasks/1
+
+Ответ — `204 No Content`.
+
+## Переменные окружения
+
+Для подключения к PostgreSQL используются следующие переменные:
+
+| Переменная | Назначение | Пример |
+|---|---|---|
+| DB_HOST | Адрес PostgreSQL | db |
+| DB_PORT | Порт PostgreSQL | 5432 |
+| DB_NAME | Название базы данных | task_manager |
+| DB_USER | Пользователь PostgreSQL | task_user |
+| DB_PASSWORD | Пароль PostgreSQL | your_password |
+
+Настройки хранятся в файле `.env`.
+
+Для создания конфигурации используется шаблон `.env.example`.
 
 ## Архитектура
 
@@ -29,10 +96,38 @@ REST API для управления задачами, разработанны�
 - **TaskRepository** — интерфейс взаимодействия с хранилищем данных (`Protocol`).
 - **PostgresTaskRepository** — реализация работы с PostgreSQL.
 - **Dependencies** — создание и внедрение зависимостей через FastAPI.
+- **Exception Handlers** — обработка исключений приложения и преобразование их в HTTP-ответы.
 
 Такое разделение позволяет изолировать бизнес-логику от конкретной базы данных и упрощает тестирование приложения.
 
 Для тестирования API используется `FakeRepository`, поэтому тесты не зависят от реальной базы данных.
+
+## Структура проекта
+.
+├── compose.yaml
+├── dockerfile
+├── logger.py
+├── my_exception/
+│   ├── __init__.py
+│   └── task_exception.py
+├── README.md
+├── requirements.txt
+├── task_manager/
+│   ├── __init__.py
+│   ├── api.py
+│   ├── dependencies.py
+│   ├── postgres_repository.py
+│   ├── task.py
+│   ├── task_repository.py
+│   └── task_service.py
+└── tests/
+    ├── __init__.py
+    ├── conftest.py
+    ├── constants_for_fake.py
+    ├── test_api.py
+    ├── test_postgres_repository.py
+    ├── test_task.py
+    └── test_task_service.py
 
 ## Технологии
 
@@ -80,6 +175,12 @@ REST API для управления задачами, разработанны�
    docker compose up -d --build
    ```
 
+Проверить работоспособность API можно через endpoint:
+
+GET http://localhost:8000/health
+
+При успешном запуске API вернёт ответ со статусом 200 OK.
+
 После запуска API будет доступно по адресу:
 
 [http://localhost:8000](http://localhost:8000)
@@ -124,4 +225,6 @@ python -m pytest -v
 mypy .
 ```
 
-В тестах API используется `FakeRepository`, поэтому для выполнения тестов не требуется запускать PostgreSQL.
+Для тестирования API используется FakeRepository, поэтому API-тесты не зависят от реальной базы данных.
+
+Тесты PostgresTaskRepository выполняются с использованием отдельной тестовой базы PostgreSQL.
