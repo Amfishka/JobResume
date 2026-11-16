@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 from fastapi import FastAPI, HTTPException, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from typing import Annotated
-from .dependencies import get_task_service, initialize_database
+from .dependencies import get_task_service
 from .task_service import TaskService
 from .task import Task
 from contextlib import asynccontextmanager
@@ -35,7 +35,7 @@ class TaskUpdate(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Application starting")
-    initialize_database()
+
     logger.info("Database initialized")
     yield
     logger.info("Application shutting down")

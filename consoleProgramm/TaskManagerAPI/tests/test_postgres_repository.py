@@ -11,7 +11,6 @@ def create_test_conn() -> ptr:
             user=os.getenv("DB_USER", "task_user"),
             password=os.getenv("DB_PASSWORD", "")
     )
-    repository.create_table()
     cleare_test_table(repository)
     return repository
 

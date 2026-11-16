@@ -24,21 +24,6 @@ class PostgresTaskRepository(TaskRepository):
             password=self.password
         )
 
-    def initialize_database(self) -> None:
-            self.create_table()
-
-    def create_table(self) -> None:
-        with self.conn.cursor() as cursor:
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS tasks (
-                    id SERIAL PRIMARY KEY,
-                    title TEXT NOT NULL,
-                    description TEXT,
-                    completed BOOLEAN NOT NULL DEFAULT FALSE
-                )
-            """)
-        self.conn.commit()
-
     def close_connection(self) -> None:
         self.conn.close()
 

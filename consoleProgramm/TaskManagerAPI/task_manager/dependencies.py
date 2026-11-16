@@ -13,6 +13,3 @@ task_service = ts(repository)
 
 def get_task_service() -> ts:
     return task_service
-
-def initialize_database() -> None:
-    repository.initialize_database()
