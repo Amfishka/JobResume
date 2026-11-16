@@ -1,161 +1,134 @@
-from typing import Any, Optional
 from .task import Task
 from .task_repository import TaskRepository
-import psycopg
+
+from sqlalchemy import select, func
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .models.task_model import TaskModel
+
 
 class PostgresTaskRepository(TaskRepository):
 
-    def __init__(self,
-                host: str="localhost",
-                port: int=5432,
-                dbname: str="task_manager",
-                user: str="task_user",
-                password: str="") -> None:
-        self.host=host
-        self.port=port
-        self.dbname=dbname
-        self.user=user
-        self.password=password
-        self.conn = psycopg.connect(
-            host=self.host,
-            port=self.port,
-            dbname=self.dbname,
-            user=self.user,
-            password=self.password
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    @staticmethod
+    def model_to_task(model: TaskModel) -> Task:
+        return Task(
+            title=model.title,
+            description=model.description,
+            completed=model.completed,
+            id=model.id,
         )
 
-    def close_connection(self) -> None:
-        self.conn.close()
+    async def get_task_by_id(self, task_id: int) -> Task | None:
+        statement = select(TaskModel).where(TaskModel.id == task_id)
+        result = await self.session.execute(statement)
+        task_model = result.scalar_one_or_none()
 
-    def row_to_task(self, row: tuple[Any, ...]) -> Task:
-            return Task(
-                row[1],
-                row[2],
-                row[3],
-                id = row[0]
-            )
+        if task_model is None:
+            return None
 
-    def get_task_by_id(self, task_id: int) -> Optional[Task]:
-        with self.conn.cursor() as cursor:
-            cursor.execute("""
-                SELECT * FROM tasks
-                WHERE id = %s
-            """, (task_id,)
-            )
-            result = cursor.fetchone()
-            if result is not None:
-                return self.row_to_task(result)
-            else:
-                return None
+        return self.model_to_task(task_model)
 
-    def add_task(self, task: Task) -> None:
-        with self.conn.cursor() as cursor:
-            cursor.execute("""
-                INSERT INTO tasks(title, description, completed)
-                VALUES (%s, %s, %s)
-                RETURNING id
-            """, (task.title, task.description, task.completed)
-            )
-            result = cursor.fetchone()
-            if result is not None:
-                task.id = result[0]
-        self.conn.commit()
+    async def add_task(self, task: Task) -> None:
+        model = TaskModel(
+            title=task.title,
+            description=task.description,
+            completed=task.completed,
+        )
 
-    def delete_task(self, task_id: int) -> None:
-        with self.conn.cursor() as cursor:
-            cursor.execute("""
-                DELETE FROM tasks WHERE id = %s
-            """, (task_id,)
-            )
-        self.conn.commit()
+        self.session.add(model)
+        await self.session.flush()
+        await self.session.refresh(model)
 
-    def update_task(self, task_id: int, new_title: str, new_description: str) -> None:
-        with self.conn.cursor() as cursor:
-            cursor.execute("""
-                UPDATE tasks
-                SET title = %s, description = %s
-                WHERE id = %s
-            """, (new_title, new_description, task_id,)
-            )
-        self.conn.commit()
+        task.id = model.id
 
-    def update_task_status(self, task_id: int, completed: bool) -> None:
-        with self.conn.cursor() as cursor:
-            cursor.execute("""
-                UPDATE tasks
-                SET completed = %s
-                WHERE id = %s
-            """, (completed, task_id,)
-            )
-        self.conn.commit()
+    async def delete_task(self, task_id: int) -> None:
+        statement = select(TaskModel).where(TaskModel.id == task_id)
+        corut = await self.session.execute(statement)
+        model = corut.scalar_one_or_none()
 
-    def get_all_tasks(self) -> list[Task]:
-        with self.conn.cursor() as cursor:
-            cursor.execute("""
-                SELECT * FROM tasks
-                """
-            )
-            all_tasks = []
-            for task in cursor.fetchall():
-                all_tasks.append(self.row_to_task(task))
-            return all_tasks
+        if model is not None:
+            await self.session.delete(model)
+            await self.session.flush()
 
-    def search_tasks_by_title(self, title: str) -> list[Task]:
-        r_title = title.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
-        with self.conn.cursor() as cursor:
-            cursor.execute('''
-                SELECT * FROM tasks
-                WHERE title ILIKE %s ESCAPE '\\'
-            ''', (f"%{r_title}%",))
-            search = cursor.fetchall()
-            results = []
-            for task in search:
-                results.append(self.row_to_task(task))
-            return results
+    async def update_task(
+        self,
+        task_id: int,
+        new_title: str,
+        new_description: str
+    ) -> None:
+        statement = select(TaskModel).where(TaskModel.id == task_id)
+        corut = await self.session.execute(statement)
+        model = corut.scalar_one_or_none()
 
-    def get_tasks_by_status(self, completed: bool) -> list[Task]:
-        with self.conn.cursor() as cursor:
-            cursor.execute("""
-                SELECT * FROM tasks
-                WHERE completed = %s
-                """, (completed,)
-            )
-            all_tasks = []
-            for task in cursor.fetchall():
-                all_tasks.append(self.row_to_task(task))
-            return all_tasks
+        if model is not None:
+            model.title = new_title
+            model.description = new_description
 
-    def get_tasks_sorted_by_title(self) -> list[Task]:
-        with self.conn.cursor() as cursor:
-            cursor.execute('''
-                SELECT * FROM tasks
-                ORDER BY title ASC
-            ''')
-            search = cursor.fetchall()
-            results = []
-            for task in search:
-                results.append(self.row_to_task(task))
-            return results
+    async def update_task_status(self, task_id: int, completed: bool) -> None:
+        statement = select(TaskModel).where(TaskModel.id == task_id)
+        corut = await self.session.execute(statement)
+        model = corut.scalar_one_or_none()
 
-    def get_tasks_page(self, limit: int, offset: int) -> list[Task]:
-        with self.conn.cursor() as cursor:
-            cursor.execute('''
-                SELECT * FROM tasks
-                ORDER BY id ASC
-                LIMIT %s OFFSET %s
-            ''', (limit, offset))
-            search = cursor.fetchall()
-            results = []
-            for task in search:
-                results.append(self.row_to_task(task))
-            return results
+        if model is not None:
+            model.completed = completed
 
-    def get_tasks_count(self) -> int:
-        with self.conn.cursor() as cursor:
-            cursor.execute('''
-                SELECT COUNT(*) FROM tasks
-            ''')
-            result = cursor.fetchone()
-            if result is None:
-                return 0
-            return result[0]
+    async def get_all_tasks(self) -> list[Task]:
+        statement = select(TaskModel)
+        corut = await self.session.execute(statement)
+        models = corut.scalars().all()
+        return [self.model_to_task(model) for model in models]
+
+    async def search_tasks_by_title(self, title: str) -> list[Task]:
+        escaped_title = (
+            title.replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        )
+
+        statement = select(TaskModel).where(
+            TaskModel.title.ilike(f"%{escaped_title}%", escape="\\")
+        )
+
+        corut = await self.session.execute(statement)
+        models = corut.scalars().all()
+
+        return [self.model_to_task(model) for model in models]
+
+    async def get_tasks_by_status(self, completed: bool) -> list[Task]:
+        statement = select(TaskModel).where(
+            TaskModel.completed == completed
+        )
+
+        corut = await self.session.execute(statement)
+        models = corut.scalars().all()
+
+        return [self.model_to_task(model) for model in models]
+
+    async def get_tasks_sorted_by_title(self) -> list[Task]:
+        statement = select(TaskModel).order_by(TaskModel.title.asc())
+
+        corut = await self.session.execute(statement)
+        models = corut.scalars().all()
+
+        return [self.model_to_task(model) for model in models]
+
+    async def get_tasks_page(self, limit: int, offset: int) -> list[Task]:
+        statement = (
+            select(TaskModel)
+            .order_by(TaskModel.id.asc())
+            .limit(limit)
+            .offset(offset)
+        )
+
+        corut = await self.session.execute(statement)
+        models = corut.scalars().all()
+
+        return [self.model_to_task(model) for model in models]
+
+    async def get_tasks_count(self) -> int:
+        statement = select(func.count()).select_from(TaskModel)
+        result = await self.session.execute(statement)
+        return result.scalar_one()

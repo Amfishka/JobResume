@@ -1,15 +1,22 @@
 from .postgres_repository import PostgresTaskRepository as ptr
 from .task_service import TaskService as ts
-import os
+from collections.abc import AsyncGenerator
+from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import Depends
 
-repository = ptr(
-    host=os.getenv("DB_HOST", "localhost"),
-    port=int(os.getenv("DB_PORT", "5432")),
-    dbname=os.getenv("DB_NAME", "task_manager"),
-    user=os.getenv("DB_USER", "task_user"),
-    password=os.getenv("DB_PASSWORD", "")
-)
-task_service = ts(repository)
+from .database import SessionLocal
 
-def get_task_service() -> ts:
-    return task_service
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    db = SessionLocal()
+    try:
+        yield db
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+    finally:
+        await db.close()
+
+def get_task_service(db: AsyncSession = Depends(get_db)) -> ts:
+    repository = ptr(db)
+    return ts(repository)

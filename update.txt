@@ -1,3 +1,18 @@
+[16.11.26] - {v 1.6}
+Улучшен проект TaskManagerAPI
+    Уже много улучшений сделано мелкими commit
+    FastAPI и методы для работы с бд стали асинхронными
+    Асинхронная локальная сессия и её настройка находится в файле database.py
+    Переписан dependencies, PostgresTaskRepository, TaskRepository, TaskService,  для асинхронной работы
+
+    Добавлена orm SQLAlchemy
+        base (пустой), task_model(Описана модель таблицы tasks) теперь отвечают за структуру бд
+
+    Тесты
+    conftest добавлен метод для закрытия соединения
+    FakeRepository, test_postgres_repository, test_task_service переделаны методы на асинхронные
+    test_transactions - тесты для проверки работы откатов(rollback) и коммитов в бд
+
 [11.11.26] - {v 1.5}
 Доведён до конца проект TaskManagerAPI
     Добавлен dockerfile, compose.yaml, .dockerignore для создания докер образа
@@ -6,7 +21,7 @@
     Добавлены тесты для модуля api
     Добавлены зависимости для api в dependencies
     Убрал setting.json из git
-    
+
 [10.11.26] - {v 1.4}
 Добавлен проект TaskManagerAPI
     Примерный план

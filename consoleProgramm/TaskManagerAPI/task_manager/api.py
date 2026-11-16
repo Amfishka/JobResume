@@ -7,6 +7,7 @@ from .task_service import TaskService
 from .task import Task
 from contextlib import asynccontextmanager
 from logger import logger
+from .database import engine
 from my_exception.task_exception import (
     TaskNotFoundError,
     TaskEmptyTitleError,
@@ -38,6 +39,7 @@ async def lifespan(app: FastAPI):
 
     logger.info("Database initialized")
     yield
+    await engine.dispose()
     logger.info("Application shutting down")
 
 app = FastAPI(
@@ -83,7 +85,7 @@ async def task_empty_title_handler(request: Request, exc: TaskEmptyTitleError):
     )
 
 @app.get("/health")
-def health_check() -> dict[str, str]:
+async def health_check() -> dict[str, str]:
     return {"status": "ok"}
 
 @app.get(path="/tasks",
@@ -91,8 +93,8 @@ def health_check() -> dict[str, str]:
         summary="Просмотр всех задач",
         description="Просмотр всех задач, добавленных в бд",
         response_description="Задачи показаны")
-def get_tasks(service: TaskServiceDep):
-    return service.get_all_tasks()
+async def get_tasks(service: TaskServiceDep):
+    return await service.get_all_tasks()
 
 @app.post(path="/tasks",
         response_model=TaskResponse,
@@ -104,13 +106,13 @@ def get_tasks(service: TaskServiceDep):
         },
         response_description="Задача успешно создана"
 )
-def create_task(task_data: TaskCreate, service: TaskServiceDep):
+async def create_task(task_data: TaskCreate, service: TaskServiceDep):
     task = Task(
         title=task_data.title,
         description=task_data.description,
         completed=task_data.completed
     )
-    service.add_task(task)
+    await service.add_task(task)
     return task
 
 @app.get(
@@ -123,8 +125,8 @@ def create_task(task_data: TaskCreate, service: TaskServiceDep):
             422 : {"description" : "Некорректный тип completed"}
         }
 )
-def get_tasks_by_status(completed: bool, service: TaskServiceDep):
-    return service.get_tasks_by_status(completed)
+async def get_tasks_by_status(completed: bool, service: TaskServiceDep):
+    return await service.get_tasks_by_status(completed)
 
 @app.get(
         path="/tasks/search",
@@ -136,9 +138,9 @@ def get_tasks_by_status(completed: bool, service: TaskServiceDep):
             422 : {"description" : "Некорректный title (Минимальная длина строки - 1 символ, максимальная - 200)"}
         }
 )
-def search_tasks_by_title(service: TaskServiceDep,
+async def search_tasks_by_title(service: TaskServiceDep,
                           title: str = Query(min_length=1, max_length=200)):
-    return service.search_tasks_by_title(title)
+    return await service.search_tasks_by_title(title)
 
 @app.get(
         path="/tasks/sorted",
@@ -149,8 +151,8 @@ def search_tasks_by_title(service: TaskServiceDep,
             200 : {"description" : "Задачи получены"}
         }
 )
-def get_tasks_sorted_by_title(service: TaskServiceDep):
-    return service.get_tasks_sorted_by_title()
+async def get_tasks_sorted_by_title(service: TaskServiceDep):
+    return await service.get_tasks_sorted_by_title()
 
 @app.get(
         path="/tasks/page",
@@ -162,10 +164,10 @@ def get_tasks_sorted_by_title(service: TaskServiceDep):
             422 : {"description" : "Ошибка валидации. limit должен быть от 1 до 100, offset - от 0"}
         }
 )
-def get_tasks_page(service: TaskServiceDep,
+async def get_tasks_page(service: TaskServiceDep,
                    limit: int = Query(ge=1, le=100),
                    offset: int = Query(ge=0)):
-    return service.get_tasks_page(limit, offset)
+    return await service.get_tasks_page(limit, offset)
 
 @app.get(
         path="/tasks/count",
@@ -174,8 +176,8 @@ def get_tasks_page(service: TaskServiceDep,
         response_description="Количество задач в базе данных"
 )
 
-def get_tasks_count(service: TaskServiceDep):
-    return service.get_tasks_count()
+async def get_tasks_count(service: TaskServiceDep):
+    return await service.get_tasks_count()
 
 @app.get(path="/tasks/{task_id}",
         response_model=TaskResponse,
@@ -187,8 +189,8 @@ def get_tasks_count(service: TaskServiceDep):
             422 : {"description" : "Некорректный тип id"}
         }
 )
-def get_task(task_id: int, service: TaskServiceDep):
-    task = service.get_task_by_id(task_id)
+async def get_task(task_id: int, service: TaskServiceDep):
+    task = await service.get_task_by_id(task_id)
     if task is None:
         raise HTTPException(
             status_code=404,
@@ -207,8 +209,8 @@ def get_task(task_id: int, service: TaskServiceDep):
             422 : {"description" : "Некорректный тип id"}
         }
 )
-def delete_task(task_id: int, service: TaskServiceDep) -> None:
-    service.delete_task(task_id)
+async def delete_task(task_id: int, service: TaskServiceDep) -> None:
+    await service.delete_task(task_id)
 
 @app.put(
         path="/tasks/{task_id}",
@@ -221,9 +223,9 @@ def delete_task(task_id: int, service: TaskServiceDep) -> None:
             422 : {"description" : "Ошибка валидации входных данных или task_id"}
         }
 )
-def update_task(task_id: int, task_data: TaskUpdate, service: TaskServiceDep):
-    service.update_task(task_id, task_data.title, task_data.description)
-    return service.get_task_by_id(task_id)
+async def update_task(task_id: int, task_data: TaskUpdate, service: TaskServiceDep):
+    await service.update_task(task_id, task_data.title, task_data.description)
+    return await service.get_task_by_id(task_id)
 
 @app.patch(
         path="/tasks/{task_id}/completed",
@@ -237,8 +239,8 @@ def update_task(task_id: int, task_data: TaskUpdate, service: TaskServiceDep):
             422 : {"description" : "Некорректный тип id"}
         }
 )
-def update_task_completed(task_id: int, service: TaskServiceDep):
-    service.complete_task(task_id)
+async def update_task_completed(task_id: int, service: TaskServiceDep):
+    await service.complete_task(task_id)
 
 @app.patch(
         path="/tasks/{task_id}/uncompleted",
@@ -252,6 +254,6 @@ def update_task_completed(task_id: int, service: TaskServiceDep):
             422 : {"description" : "Некорректный тип id"}
         }
 )
-def update_task_uncompleted(task_id: int, service: TaskServiceDep):
-    service.uncomplete_task(task_id)
+async def update_task_uncompleted(task_id: int, service: TaskServiceDep):
+    await service.uncomplete_task(task_id)
 
