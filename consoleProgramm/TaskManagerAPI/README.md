@@ -1,10 +1,10 @@
 # Task Manager API
 
-REST API для управления задачами, разработанный на Python с использованием FastAPI и PostgreSQL.
+Асинхронное REST API для управления задачами, разработанное на Python с использованием FastAPI, SQLAlchemy и PostgreSQL.
 
-Проект построен на принципах SOLID и паттерне Repository. Бизнес-логика отделена от работы с базой данных, что позволяет использовать разные реализации репозитория без изменения `TaskService`.
+Проект построен с применением принципов SOLID и паттерна Repository. Бизнес-логика отделена от слоя хранения данных, что позволяет заменять реализацию репозитория без изменения `TaskService`.
 
-Приложение поддерживает контейнеризацию с помощью Docker и Docker Compose.
+Приложение поддерживает контейнеризацию с помощью Docker и Docker Compose, а управление схемой базы данных осуществляется через Alembic.
 
 ## Возможности API
 
@@ -21,125 +21,77 @@ REST API для управления задачами, разработанны�
 - Изменение статуса выполнения задачи.
 - Валидация входных данных с помощью Pydantic.
 - Обработка ошибок с соответствующими HTTP-статусами.
-
-## Примеры запросов
-
-### Создание задачи
-
-POST /tasks
-
-```json
-{
-    "title": "Изучить FastAPI",
-    "description": "Разобраться с REST API",
-    "completed": false
-}
-```
-Ответ — 201 Created:
-```json
-{
-    "id": 1,
-    "title": "Изучить FastAPI",
-    "description": "Разобраться с REST API",
-    "completed": false
-}
-```
-
-### Обновление задачи
-
-PUT /tasks/1
-
-```json
-{
-    "title": "Изучить FastAPI глубже",
-    "description": "Разобраться с REST API и зависимостями"
-}
-```
-Ответ — 200 OK:
-```json
-{
-    "id": 1,
-    "title": "Изучить FastAPI глубже",
-    "description": "Разобраться с REST API и зависимостями",
-    "completed": false
-}
-```
-
-### Удаление задачи
-
-DELETE /tasks/1
-
-Ответ — `204 No Content`.
-
-## Переменные окружения
-
-Для подключения к PostgreSQL используются следующие переменные:
-
-| Переменная | Назначение | Пример |
-|---|---|---|
-| DB_HOST | Адрес PostgreSQL | db |
-| DB_PORT | Порт PostgreSQL | 5432 |
-| DB_NAME | Название базы данных | task_manager |
-| DB_USER | Пользователь PostgreSQL | task_user |
-| DB_PASSWORD | Пароль PostgreSQL | your_password |
-
-Настройки хранятся в файле `.env`.
-
-Для создания конфигурации используется шаблон `.env.example`.
-
-## Архитектура
-
-Проект разделён на несколько уровней:
-
-- **API** — обработка HTTP-запросов, валидация данных и формирование ответов.
-- **TaskService** — бизнес-логика приложения.
-- **TaskRepository** — интерфейс взаимодействия с хранилищем данных (`Protocol`).
-- **PostgresTaskRepository** — реализация работы с PostgreSQL.
-- **Dependencies** — создание и внедрение зависимостей через FastAPI.
-- **Exception Handlers** — обработка исключений приложения и преобразование их в HTTP-ответы.
-
-Такое разделение позволяет изолировать бизнес-логику от конкретной базы данных и упрощает тестирование приложения.
-
-Для тестирования API используется `FakeRepository`, поэтому тесты не зависят от реальной базы данных.
-
-## Структура проекта
-.
-├── compose.yaml
-├── dockerfile
-├── logger.py
-├── my_exception/
-│   ├── __init__.py
-│   └── task_exception.py
-├── README.md
-├── requirements.txt
-├── task_manager/
-│   ├── __init__.py
-│   ├── api.py
-│   ├── dependencies.py
-│   ├── postgres_repository.py
-│   ├── task.py
-│   ├── task_repository.py
-│   └── task_service.py
-└── tests/
-    ├── __init__.py
-    ├── conftest.py
-    ├── constants_for_fake.py
-    ├── test_api.py
-    ├── test_postgres_repository.py
-    ├── test_task.py
-    └── test_task_service.py
+- Асинхронное взаимодействие с PostgreSQL.
 
 ## Технологии
 
 - **Python 3.13** — основной язык разработки.
 - **FastAPI** — создание REST API.
 - **Pydantic** — валидация входных и выходных данных.
-- **PostgreSQL** — хранение данных.
-- **psycopg** — взаимодействие с PostgreSQL.
+- **SQLAlchemy 2.x** — асинхронная работа с базой данных и ORM.
+- **PostgreSQL 17** — хранение данных.
+- **asyncpg** — асинхронный драйвер PostgreSQL.
+- **psycopg** — синхронный драйвер PostgreSQL для Alembic.
+- **Alembic** — управление миграциями базы данных.
 - **Docker** — контейнеризация приложения.
 - **Docker Compose** — запуск API и базы данных.
 - **pytest** — автоматическое тестирование.
+- **pytest-asyncio** — тестирование асинхронного кода.
 - **mypy** — статическая проверка типов.
+
+## Архитектура
+
+Проект разделён на несколько уровней:
+
+- **API** — обработка HTTP-запросов, валидация данных и формирование ответов.
+- **TaskService** — бизнес-логика приложения и проверка бизнес-правил.
+- **TaskRepository** — интерфейс взаимодействия с хранилищем данных, определённый через `Protocol`.
+- **PostgresTaskRepository** — асинхронная реализация работы с PostgreSQL через SQLAlchemy.
+- **FakeRepository** — тестовая реализация репозитория, позволяющая проверять бизнес-логику без реальной базы данных.
+- **Dependencies** — создание и внедрение зависимостей через FastAPI, управление сессиями базы данных.
+- **Exception Handlers** — обработка исключений приложения и преобразование их в HTTP-ответы.
+
+Такое разделение изолирует бизнес-логику от конкретной реализации базы данных и упрощает тестирование и дальнейшее расширение приложения.
+
+Для работы с PostgreSQL используется асинхронный `AsyncSession`. Управление транзакциями осуществляется на уровне зависимостей приложения.
+
+## Структура проекта
+
+```text
+TaskManagerAPI/
+├── alembic/
+│   ├── versions/
+│   │   └── 5a6a37dbe9f4_create_tasks_table.py
+│   ├── env.py
+│   └── script.py.mako
+├── task_manager/
+│   ├── models/
+│   │   ├── base.py
+│   │   └── task_model.py
+│   ├── api.py
+│   ├── database.py
+│   ├── dependencies.py
+│   ├── postgres_repository.py
+│   ├── task.py
+│   ├── task_repository.py
+│   └── task_service.py
+├── my_exception/
+│   └── task_exception.py
+├── tests/
+│   ├── conftest.py
+│   ├── constants_for_fake.py
+│   ├── test_api.py
+│   ├── test_postgres_repository.py
+│   ├── test_task.py
+│   ├── test_task_service.py
+│   └── test_transactions.py
+├── alembic.ini
+├── compose.yaml
+├── dockerfile
+├── logger.py
+├── pyproject.toml
+└── requirements.txt
+```
 
 ## Запуск проекта
 
@@ -152,42 +104,45 @@ DELETE /tasks/1
 
 1. Клонировать репозиторий:
 
-   ```bash
-   git clone https://github.com/Amfishka/JobResume.git
-   ```
+```bash
+git clone https://github.com/Amfishka/JobResume.git
+```
 
 2. Перейти в папку проекта:
 
-   ```bash
-   cd JobResume/consoleProgramm/TaskManagerAPI
-   ```
+```bash
+cd JobResume/consoleProgramm/TaskManagerAPI
+```
 
 3. Создать файл конфигурации:
 
-   ```bash
-   cp .env.example .env
-   ```
-   Открыть .env и заменить your_password на свой пароль PostgreSQL.
+```bash
+cp .env.example .env
+```
+
+Открыть `.env` и указать пароль PostgreSQL.
 
 4. Запустить приложение:
 
-   ```bash
-   docker compose up -d --build
-   ```
+```bash
+docker compose up -d --build
+```
+
+Docker Compose запустит PostgreSQL и API. Контейнер API дождётся готовности базы данных, выполнит `alembic upgrade head` и только после успешного применения миграций запустит FastAPI.
+
+### Проверка работы
 
 Проверить работоспособность API можно через endpoint:
 
+```http
 GET http://localhost:8000/health
+```
 
-При успешном запуске API вернёт ответ со статусом 200 OK.
+При успешном запуске API вернёт ответ со статусом `200 OK`.
 
-После запуска API будет доступно по адресу:
+Интерактивная документация Swagger доступна по адресу:
 
-[http://localhost:8000](http://localhost:8000)
-
-Интерактивная документация Swagger:
-
-[http://localhost:8000/docs](http://localhost:8000/docs)
+http://localhost:8000/docs
 
 ### Остановка приложения
 
@@ -197,23 +152,71 @@ docker compose down
 
 Данные PostgreSQL сохраняются в Docker volume и не удаляются при обычной остановке контейнеров.
 
-## База данных
+Чтобы удалить контейнеры вместе с данными базы данных:
 
-Для хранения задач API использует PostgreSQL. Взаимодействие с базой данных реализовано через `PostgresTaskRepository` с использованием библиотеки `psycopg`.
+```bash
+docker compose down -v
+```
 
-Таблица `tasks` создаётся автоматически при запуске приложения, если она ещё не существует.
+**Внимание:** команда `-v` удаляет Docker volume с данными PostgreSQL.
 
-Параметры подключения передаются через переменные окружения.
+## Переменные окружения
+
+Для подключения к PostgreSQL используются следующие переменные:
+
+| Переменная | Назначение | Пример |
+|---|---|---|
+| `DB_HOST` | Адрес PostgreSQL | `db` |
+| `DB_PORT` | Порт PostgreSQL внутри Docker | `5432` |
+| `DB_NAME` | Название базы данных | `task_manager` |
+| `DB_USER` | Пользователь PostgreSQL | `task_user` |
+| `DB_PASSWORD` | Пароль PostgreSQL | `your_password` |
+
+Настройки Docker Compose хранятся в файле `.env`. Шаблон конфигурации — `.env.example`.
+
+## База данных и миграции
+
+Для хранения задач используется PostgreSQL. Взаимодействие с базой данных реализовано через SQLAlchemy 2.x с использованием асинхронного драйвера `asyncpg`.
+
+Управление структурой базы данных осуществляется с помощью Alembic.
+
+При запуске контейнера API автоматически выполняется:
+
+```bash
+alembic upgrade head
+```
+
+Команда применяет все неприменённые миграции. Если миграции завершились успешно, запускается FastAPI.
+
+Новые миграции можно создавать командой:
+
+```bash
+alembic revision --autogenerate -m "migration description"
+```
+
+Применить миграции вручную:
+
+```bash
+alembic upgrade head
+```
 
 ## Тестирование
 
-Для запуска тестов необходимо установить зависимости проекта:
+В проекте используются модульные, интеграционные и API-тесты.
+
+- `test_task.py` — тестирование доменной модели задачи.
+- `test_task_service.py` — тестирование бизнес-логики с использованием FakeRepository.
+- `test_postgres_repository.py` — тестирование работы репозитория с PostgreSQL.
+- `test_api.py` — тестирование HTTP-эндпоинтов FastAPI.
+- `test_transactions.py` — тестирование транзакций.
+
+Для запуска тестов необходимо установить зависимости:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Запуск тестов:
+Запуск всех тестов:
 
 ```bash
 python -m pytest -v
@@ -225,6 +228,4 @@ python -m pytest -v
 mypy .
 ```
 
-Для тестирования API используется FakeRepository, поэтому API-тесты не зависят от реальной базы данных.
-
-Тесты PostgresTaskRepository выполняются с использованием отдельной тестовой базы PostgreSQL.
+Тесты PostgreSQL-репозитория выполняются с использованием отдельной тестовой базы данных. Конфигурация тестового окружения хранится отдельно от основной конфигурации приложения.
