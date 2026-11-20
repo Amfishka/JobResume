@@ -5,7 +5,7 @@ from sqlalchemy import pool
 
 from alembic import context
 
-from fleetManager.database.models import Base
+from app.database.models import Base
 from setting.config import settings
 
 # this is the Alembic Config object, which provides

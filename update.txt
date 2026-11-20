@@ -1,5 +1,16 @@
+[20.11.26] - {v 1.8}
+Обновлён проект FleetManagerBot
+    -Обновлён requirements
+    -Изменено название папки приложения с fleetManager на app
+    -Добавлен aiogram и минимальный запуск с простыми командами
+    -Добален Dispather, Router (пока 2), DatabaseMiddleware(BaseMiddleware)
+    -Добавлена session для полключения к бд (Она передаётся как параметр в BaseMiddleware)
+    -Добавлен main в bot для запуска и работы с Telegram
+    -Добавлено асинхронное тестирование
+    -
+
 [19.11.26] - {v 1.7}
-Создан новый проект в telegramProgram FleetManager
+Создан новый проект в telegramProgram FleetManagerBot
     -Создана модель бд (SQLAlchemy)
     -Создана миграция с помощью Alembic
     -Добавлены настройки (pydantic-setting)
