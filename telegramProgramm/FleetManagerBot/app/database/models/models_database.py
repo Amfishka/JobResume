@@ -1,10 +1,27 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, DateTime, Enum as sqlEnum, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base
+from app.constants import constants as cnst
+
+# Названия таблиц
+tn_paynents = "payments"
+tn_vehicle_assignments = "vehicle_assignments"
+tn_mileage_records = "mileage_records"
+tn_vehicles = "vehicles"
+tn_rent_accruals = "rent_accruals"
+tn_payment_allocations = "payment_allocations"
+tn_maintenances = "maintenances"
+tn_vehicle_documents = "vehicle_documents"
+tn_driver_documents = "driver_documents"
+tn_incidents = "incidents"
+tn_incident_files = "incident_files"
+tn_notifications = "notifications"
+tn_users = "users"
+tn_drivers = "drivers"
 
 # ids для внешних ключей
 ids_drivers = "drivers.id"
@@ -17,7 +34,7 @@ ids_users = "users.id"
 
 # Таблица платежей
 class Payment(Base):
-    __tablename__ = "payments"
+    __tablename__ = tn_paynents
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -41,8 +58,8 @@ class Payment(Base):
         nullable=False
     )
     # Состояние платежа "pending" - ожидает проверки администратором, "approved" - подтверждён, "rejected" - отклонён,
-    status: Mapped[str] = mapped_column(
-        Enum("pending", "approved", "rejected", name="payment_status"),
+    status: Mapped[cnst.PaymentStatus] = mapped_column(
+        sqlEnum(cnst.PaymentStatus, values_callable=lambda x: [e.value for e in x] ,name="payment_status"),
         nullable=False
     )
     # Путь к чеку в файловом хранилище
@@ -91,7 +108,7 @@ class Payment(Base):
 
 # Таблица история закрепления автомобилей за водителями
 class VehicleAssignment(Base):
-    __tablename__ = "vehicle_assignments"
+    __tablename__ = tn_vehicle_assignments
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -151,7 +168,7 @@ class VehicleAssignment(Base):
 
 # Записи пробега
 class MileageRecord(Base):
-    __tablename__ = "mileage_records"
+    __tablename__ = tn_mileage_records
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -207,7 +224,7 @@ class MileageRecord(Base):
 
 # Информация об автомобилях
 class Vehicle(Base):
-    __tablename__ = "vehicles"
+    __tablename__ = tn_vehicles
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -248,8 +265,8 @@ class Vehicle(Base):
         server_default=text("0")
     )
     # Статус автомобиля
-    status: Mapped[str] = mapped_column(
-        Enum("available", "repair", name="vehicle_status"),
+    status: Mapped[cnst.VehicleStatus] = mapped_column(
+        sqlEnum(cnst.VehicleStatus, values_callable=lambda x: [e.value for e in x], name="vehicle_status"),
         nullable=False
     )
     # Стоимость приобретения
@@ -290,7 +307,7 @@ class Vehicle(Base):
 
 # начисления аренды
 class RentAccrual(Base):
-    __tablename__ = "rent_accruals"
+    __tablename__ = tn_rent_accruals
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -344,7 +361,7 @@ class RentAccrual(Base):
 
 # таблица распределения платежей по начислениям
 class PaymentAllocation(Base):
-    __tablename__ = "payment_allocations"
+    __tablename__ = tn_payment_allocations
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -389,7 +406,7 @@ class PaymentAllocation(Base):
 
 # Таблица техническое обслуживание
 class Maintenance(Base):
-    __tablename__ = "maintenances"
+    __tablename__ = tn_maintenances
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -460,7 +477,7 @@ class Maintenance(Base):
 
 # Документы Автомобиля
 class VehicleDocument(Base):
-    __tablename__ = "vehicle_documents"
+    __tablename__ = tn_vehicle_documents
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -524,7 +541,7 @@ class VehicleDocument(Base):
 
 # Документы Водителя
 class DriverDocument(Base):
-    __tablename__ = "driver_documents"
+    __tablename__ = tn_driver_documents
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -588,7 +605,7 @@ class DriverDocument(Base):
 
 # Инциденты автомобилей
 class Incident(Base):
-    __tablename__ = "incidents"
+    __tablename__ = tn_incidents
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -616,8 +633,8 @@ class Incident(Base):
         nullable=True
     )
     # Статус
-    status: Mapped[str] = mapped_column(
-        Enum("new", "in_progress", "resolved", "rejected", name="incident_status"),
+    status: Mapped[cnst.IncidentStatus] = mapped_column(
+        sqlEnum(cnst.IncidentStatus, values_callable=lambda x: [e.value for e in x], name="incident_status"),
         nullable=False
     )
     # Дата создания
@@ -647,7 +664,7 @@ class Incident(Base):
 
 # Фото Инцидентов с автомобилями
 class IncidentFile(Base):
-    __tablename__ = "incident_files"
+    __tablename__ = tn_incident_files
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -678,7 +695,7 @@ class IncidentFile(Base):
 
 # Таблица уведомлений
 class Notification(Base):
-    __tablename__ = "notifications"
+    __tablename__ = tn_notifications
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -711,8 +728,8 @@ class Notification(Base):
         nullable=True
     )
     # Статус
-    status: Mapped[str] = mapped_column(
-        Enum("pending", "sent", "failed", name="notification_status"),
+    status: Mapped[cnst.NotificationStatus] = mapped_column(
+        sqlEnum(cnst.NotificationStatus, values_callable=lambda x: [e.value for e in x], name="notification_status"),
         nullable=False
     )
     # Сообщение ошибки
@@ -742,7 +759,7 @@ class Notification(Base):
 
 # Табоица пользователей телеграмм
 class User(Base):
-    __tablename__ = "users"
+    __tablename__ = tn_users
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -764,8 +781,8 @@ class User(Base):
     )
 
     # Роль пользователя
-    role: Mapped[str] = mapped_column(
-        Enum("owner", "admin", "driver", name="user_role"),
+    role: Mapped[cnst.UserRole] = mapped_column(
+        sqlEnum(cnst.UserRole,values_callable=lambda x: [e.value for e in x], name="user_role"),
         nullable=False
     )
 
@@ -785,7 +802,7 @@ class User(Base):
 
 # Таблица водителей
 class Driver(Base):
-    __tablename__ = "drivers"
+    __tablename__ = tn_drivers
 
     id: Mapped[int] = mapped_column(
         Integer,

@@ -1,3 +1,23 @@
+[09.12.26] - {v 1.9}
+Обновлён проект FleetManagerBot
+    [new]
+        -Добавлены константы (app/constants/constants) - переменные, которые часто используются
+        -Добавлен payment (app/dto/.) - датакласс для лучшего взаимодействия с бд
+        -Добавлены исключения payment_exc (app/me_exception/.)
+        -Добавлен payment_repository (app/repository/intarface/.) - протокол для создания репозиториев связанных с payment
+        -Добавлен SqlAlchemyPaymentRepository (app/repository/sqlalchemy/.) - реализация payment для sqlalchemy
+        -Добавлен payment_service (app/services/.) - сервис для работы с реализациями репозитория payment
+        -Добавлен UnitOfWork (app/unitOfWork/intarface/.) - протокол для uow объектов. нужны для работы с бд
+        -Добавлен SqlAlchemyUnitOfWork (app/unitOfWork/.) - реализация протокола для sqlalchemy
+        -Добавлен conftest (app/tests/.) - настройки для тестирования
+
+    [models_database]
+        -Названия таблиц перенесены в переменные наверх файла
+        -Использованы перечисления для статусов, ролей и т.д
+    [test_tmp]
+        -Добавлены тесты для созданных методов сервиса (payment_service) и UnitOfWork. Позже нужно будет разделить на разные файлы с тестами
+
+
 [20.11.26] - {v 1.8}
 Обновлён проект FleetManagerBot
     -Обновлён requirements

@@ -1,10 +1,11 @@
+import os
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
-from pydantic import computed_field
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file="setting/.env",
+        env_file=os.getenv("ENV_FILE", "setting/.env"),
         env_file_encoding="utf-8"
     )
     db_host: str
@@ -14,7 +15,6 @@ class Settings(BaseSettings):
     db_password: str
     tlg_token: str
 
-    @computed_field
     @property
     def database_url(self) -> URL:
         return URL.create(
@@ -26,4 +26,4 @@ class Settings(BaseSettings):
             database=self.db_name
         )
 
-settings = Settings()
+settings = Settings() # type: ignore[call-arg]
